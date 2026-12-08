@@ -51,12 +51,12 @@ public final class Paging {
     }
 
     /** A page as JSON. */
-    public static <E, T> PageDto<T> dto(Page<E> page, Function<E, T> map) {
+    public static <E, T> PageDTO<T> dto(Page<E> page, Function<E, T> map) {
         PageRequest r = page.pageRequest();
-        return new PageDto<>(page.content().stream().map(map).toList(), r.page(), r.size(),
+        return new PageDTO<>(page.content().stream().map(map).toList(), r.page(), r.size(),
                 page.hasTotals() ? page.totalElements() : null, page.hasTotals() ? page.totalPages() : null, page.hasNext());
     }
 
-    public record PageDto<T>(List<T> items, long page, int size, Long totalElements, Long totalPages, boolean hasNext) {
+    public record PageDTO<T>(List<T> items, long page, int size, Long totalElements, Long totalPages, boolean hasNext) {
     }
 }

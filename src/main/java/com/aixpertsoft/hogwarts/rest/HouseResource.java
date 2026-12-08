@@ -5,7 +5,7 @@ import com.aixpertsoft.hogwarts.entity.base._HouseBase;
 import com.aixpertsoft.hogwarts.repository.entity.HouseRepository;
 import com.aixpertsoft.hogwarts.repository.entity.WizardRepository;
 import com.aixpertsoft.hogwarts.repository.views.dto.MemberRow;
-import com.aixpertsoft.hogwarts.rest.dto.HouseDto;
+import com.aixpertsoft.hogwarts.rest.dto.HouseDTO;
 import com.aixpertsoft.hogwarts.rest.dto.HouseRequests;
 import com.aixpertsoft.hogwarts.service.HouseService;
 import com.aixpertsoft.jakartadata.core.Paging;
@@ -54,20 +54,20 @@ public class HouseResource {
     HouseService service;
 
     @GET
-    public Paging.PageDto<HouseDto> list(@QueryParam("page") Long page, @QueryParam("size") Integer size,
+    public Paging.PageDTO<HouseDTO> list(@QueryParam("page") Long page, @QueryParam("size") Integer size,
                                          @QueryParam("sort") String sort, @QueryParam("include") String include) {
         // the static metamodel (_HouseBase.name): a type-safe sort, here the default one
         Page<House> result = houses.paged(Paging.request(page, size), Paging.order(sort, SORTABLE, _HouseBase.name.asc()));
         Map<UUID, List<MemberRow>> members = Rows.include(include, Set.of("members")).contains("members")
                 ? Rows.byParent(wizards.membersOf(result.content().stream().map(House::getId).toList()), MemberRow::houseId)
                 : null;
-        return Paging.dto(result, h -> HouseDto.of(h, members == null ? null : members.getOrDefault(h.getId(), List.of())));
+        return Paging.dto(result, h -> HouseDTO.of(h, members == null ? null : members.getOrDefault(h.getId(), List.of())));
     }
 
     @GET
     @Path("{id}")
-    public HouseDto get(@PathParam("id") UUID id) {
-        return HouseDto.of(service.find(id), wizards.membersOf(List.of(id)));
+    public HouseDTO get(@PathParam("id") UUID id) {
+        return HouseDTO.of(service.find(id), wizards.membersOf(List.of(id)));
     }
 
     @GET
@@ -83,13 +83,13 @@ public class HouseResource {
         input.applyTo(house);
         house = service.create(house);
         return Response.created(uri.getAbsolutePathBuilder().path(house.getId().toString()).build())
-                .entity(HouseDto.of(house, null)).build();
+                .entity(HouseDTO.of(house, null)).build();
     }
 
     @PUT
     @Path("{id}")
-    public HouseDto update(@PathParam("id") UUID id, @Valid HouseRequests.Update input) {
-        return HouseDto.of(service.update(id, input.changeCount(), input::applyTo), null);
+    public HouseDTO update(@PathParam("id") UUID id, @Valid HouseRequests.Update input) {
+        return HouseDTO.of(service.update(id, input.changeCount(), input::applyTo), null);
     }
 
     @DELETE

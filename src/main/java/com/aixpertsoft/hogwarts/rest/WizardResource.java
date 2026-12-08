@@ -9,7 +9,7 @@ import com.aixpertsoft.hogwarts.repository.entity.HouseRepository;
 import com.aixpertsoft.hogwarts.repository.entity.WizardRepository;
 import com.aixpertsoft.hogwarts.repository.entity.WizardSpellRepository;
 import com.aixpertsoft.hogwarts.repository.views.dto.KnownSpellRow;
-import com.aixpertsoft.hogwarts.rest.dto.WizardDto;
+import com.aixpertsoft.hogwarts.rest.dto.WizardDTO;
 import com.aixpertsoft.hogwarts.rest.dto.WizardRequests;
 import com.aixpertsoft.hogwarts.rest.dto.WizardSpellRequests;
 import com.aixpertsoft.hogwarts.service.WizardService;
@@ -69,7 +69,7 @@ public class WizardResource {
     WizardService service;
 
     @GET
-    public Paging.PageDto<WizardDto> list(@QueryParam("page") Long page, @QueryParam("size") Integer size,
+    public Paging.PageDTO<WizardDTO> list(@QueryParam("page") Long page, @QueryParam("size") Integer size,
                                           @QueryParam("sort") String sort, @QueryParam("include") String include) {
         Page<Wizard> result = wizards.paged(Paging.request(page, size), Paging.order(sort, SORTABLE, _WizardBase.name.asc()));
         return Paging.dto(result, withRelations(result.content(), include));
@@ -81,7 +81,7 @@ public class WizardResource {
      */
     @GET
     @Path("cursor")
-    public CursorPageDto<WizardDto> cursor(@QueryParam("size") Integer size, @QueryParam("after") String after,
+    public CursorPageDTO<WizardDTO> cursor(@QueryParam("size") Integer size, @QueryParam("after") String after,
                                            @QueryParam("include") String include) {
         PageRequest request = Paging.request(1L, size).withoutTotal();
         if (after != null && !after.isBlank()) request = request.afterCursor(decode(after));
@@ -90,16 +90,16 @@ public class WizardResource {
         List<Wizard> content = result.content();
         var map = withRelations(content, include);
         String next = result.hasNext() && !content.isEmpty() ? encode(result.cursor(content.size() - 1)) : null;
-        return new CursorPageDto<>(content.stream().map(map).toList(), next);
+        return new CursorPageDTO<>(content.stream().map(map).toList(), next);
     }
 
-    public record CursorPageDto<T>(List<T> items, String next) {
+    public record CursorPageDTO<T>(List<T> items, String next) {
     }
 
     @GET
     @Path("{id}")
-    public WizardDto get(@PathParam("id") UUID id) {
-        return WizardDto.of(service.find(id), wizardSpells.knownBy(List.of(id)));
+    public WizardDTO get(@PathParam("id") UUID id) {
+        return WizardDTO.of(service.find(id), wizardSpells.knownBy(List.of(id)));
     }
 
     @POST
@@ -108,13 +108,13 @@ public class WizardResource {
         apply(input, wizard);
         wizard = service.create(wizard);
         return Response.created(uri.getAbsolutePathBuilder().path(wizard.getId().toString()).build())
-                .entity(WizardDto.of(wizard, null)).build();
+                .entity(WizardDTO.of(wizard, null)).build();
     }
 
     @PUT
     @Path("{id}")
-    public WizardDto update(@PathParam("id") UUID id, @Valid WizardRequests.Update input) {
-        return WizardDto.of(service.update(id, input.changeCount(), w -> apply(input, w)), null);
+    public WizardDTO update(@PathParam("id") UUID id, @Valid WizardRequests.Update input) {
+        return WizardDTO.of(service.update(id, input.changeCount(), w -> apply(input, w)), null);
     }
 
     @DELETE
@@ -138,11 +138,11 @@ public class WizardResource {
     }
 
     /** Maps a page of wizards, with the relations asked for: one query per relation for the whole page. */
-    private java.util.function.Function<Wizard, WizardDto> withRelations(List<Wizard> page, String include) {
+    private java.util.function.Function<Wizard, WizardDTO> withRelations(List<Wizard> page, String include) {
         Set<String> relations = Rows.include(include, Set.of("spells"));
         List<UUID> ids = page.stream().map(Wizard::getId).toList();
         Map<UUID, List<KnownSpellRow>> spellsOf = relations.contains("spells") ? Rows.byParent(wizardSpells.knownBy(ids), KnownSpellRow::wizardId) : null;
-        return w -> WizardDto.of(w,
+        return w -> WizardDTO.of(w,
                 spellsOf == null ? null : spellsOf.getOrDefault(w.getId(), List.of()));
     }
 

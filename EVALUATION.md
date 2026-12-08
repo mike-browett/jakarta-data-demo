@@ -94,9 +94,9 @@ Three things to know before going further:
 
 ## To decide
 
-* **Query records in the API.** `HouseDto` contains `MemberRow` as it is (`List<MemberRow> members`): the JSON of
+* **Query records in the API.** `HouseDTO` contains `MemberRow` as it is (`List<MemberRow> members`): the JSON of
   the API is the shape of the query (`houseId` repeated in every member; a change of the query changes the API). A
-  generator should separate them: `MemberDto` in `rest.dto`, mapped from the row, so that the HTTP contract stays
+  generator should separate them: `MemberDTO` in `rest.dto`, mapped from the row, so that the HTTP contract stays
   when the query changes. The demo keeps one record for both.
 
 ## Pitfalls met

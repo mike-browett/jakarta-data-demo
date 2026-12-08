@@ -1,7 +1,7 @@
 package com.aixpertsoft.hogwarts.rest;
 
 import com.aixpertsoft.hogwarts.repository.entity.ProfessorRepository;
-import com.aixpertsoft.hogwarts.rest.dto.WizardDto;
+import com.aixpertsoft.hogwarts.rest.dto.WizardDTO;
 
 import jakarta.inject.Inject;
 import jakarta.ws.rs.BadRequestException;
@@ -22,8 +22,8 @@ public class ProfessorResource {
     ProfessorRepository professors;
 
     @GET
-    public List<WizardDto> bySubject(@QueryParam("subject") String subject) {
+    public List<WizardDTO> bySubject(@QueryParam("subject") String subject) {
         if (subject == null) throw new BadRequestException("Give the subject: ?subject=Potions");
-        return professors.bySubject(subject).stream().map(p -> WizardDto.of(p, null)).toList();
+        return professors.bySubject(subject).stream().map(p -> WizardDTO.of(p, null)).toList();
     }
 }

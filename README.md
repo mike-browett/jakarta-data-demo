@@ -90,7 +90,7 @@ src/main/java/com/aixpertsoft/hogwarts/
                 relations read for many parents (MemberRow, KnownSpellRow, CasterRow)
   service/      behaviour: rules, handlers, delete rules
   rest/         JAX-RS resources
-    dto/        the JSON of the API: XxxDto (out), XxxRequests.Create / .Update (in)
+    dto/        the JSON of the API: XxxDTO (out), XxxRequests.Create / .Update (in)
   demo/         the demo data, loaded at startup
 src/main/resources/META-INF/persistence.xml
 ```

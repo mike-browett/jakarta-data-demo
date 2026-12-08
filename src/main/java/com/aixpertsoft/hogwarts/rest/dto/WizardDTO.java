@@ -16,13 +16,13 @@ import java.util.UUID;
  * A wizard (or professor) as JSON. The house comes from the query (fetched); spells only with
  * ?include=spells, read for the whole page in one query.
  */
-public record WizardDto(UUID id, String type, String name, Integer yearOfBirth, LocalDate enrolledOn, String patronus,
+public record WizardDTO(UUID id, String type, String name, Integer yearOfBirth, LocalDate enrolledOn, String patronus,
                         Wand wand, Map<String, Object> trunk, SchoolStatus schoolStatus, UUID house, String houseName,
                         String subject, Instant creationDate, Instant modificationDate, long changeCount,
                         List<KnownSpellRow> spells) {
 
-    public static WizardDto of(Wizard w, List<KnownSpellRow> spells) {
-        return new WizardDto(w.getId(), w instanceof Professor ? "PROFESSOR" : "WIZARD", w.getName(), w.getYearOfBirth(),
+    public static WizardDTO of(Wizard w, List<KnownSpellRow> spells) {
+        return new WizardDTO(w.getId(), w instanceof Professor ? "PROFESSOR" : "WIZARD", w.getName(), w.getYearOfBirth(),
                 w.getEnrolledOn(), w.getPatronus(), w.getWand(), w.getTrunk(), w.getSchoolStatus(),
                 w.getHouse() == null ? null : w.getHouse().getId(), w.getHouse() == null ? null : w.getHouse().getName(),
                 w instanceof Professor p ? p.getSubject() : null, w.getCreationDate(), w.getModificationDate(),

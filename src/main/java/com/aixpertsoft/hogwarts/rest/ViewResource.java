@@ -26,14 +26,14 @@ public class ViewResource {
 
     @GET
     @Path("wizard-overview")
-    public Paging.PageDto<WizardOverview> wizardOverview(@QueryParam("name") String name, @QueryParam("page") Long page,
+    public Paging.PageDTO<WizardOverview> wizardOverview(@QueryParam("name") String name, @QueryParam("page") Long page,
                                                          @QueryParam("size") Integer size) {
         return Paging.dto(views.wizardOverview(like(name), Paging.request(page, size)), Function.identity());
     }
 
     @GET
     @Path("spell-book")
-    public Paging.PageDto<SpellBookEntry> spellBook(@QueryParam("name") String name, @QueryParam("page") Long page,
+    public Paging.PageDTO<SpellBookEntry> spellBook(@QueryParam("name") String name, @QueryParam("page") Long page,
                                                     @QueryParam("size") Integer size) {
         return Paging.dto(views.spellBook(like(name), Paging.request(page, size)), Function.identity());
     }
