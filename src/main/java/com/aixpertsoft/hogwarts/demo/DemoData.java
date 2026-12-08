@@ -12,6 +12,7 @@ import com.aixpertsoft.hogwarts.repository.HouseRepository;
 import com.aixpertsoft.hogwarts.repository.SpellRepository;
 import com.aixpertsoft.hogwarts.repository.WizardRepository;
 import com.aixpertsoft.hogwarts.repository.WizardSpellRepository;
+
 import jakarta.enterprise.context.Dependent;
 import jakarta.enterprise.context.control.ActivateRequestContext;
 import jakarta.enterprise.event.Observes;
@@ -111,7 +112,6 @@ public class DemoData {
                 knows(wizard.get("Severus Snape"), spell.get("Sectumsempra"), 9, true),
                 knows(wizard.get("Severus Snape"), spell.get("Levicorpus"), 9, false),
                 knows(wizard.get("Filius Flitwick"), spell.get("Levitation Charm"), 9, true)));
-
 
         LOG.log(System.Logger.Level.INFO, "Demo data: {0} houses, {1} wizards, {2} spells", house.size(), wizard.size(), spell.size());
     }

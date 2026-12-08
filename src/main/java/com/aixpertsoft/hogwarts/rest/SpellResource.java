@@ -2,12 +2,17 @@ package com.aixpertsoft.hogwarts.rest;
 
 import com.aixpertsoft.hogwarts.entity.Spell;
 import com.aixpertsoft.hogwarts.entity.SpellCategory;
-import com.aixpertsoft.hogwarts.entity._SpellBase;
+import com.aixpertsoft.hogwarts.entity.base._SpellBase;
+import com.aixpertsoft.hogwarts.entity.dto.CasterRow;
 import com.aixpertsoft.hogwarts.repository.SpellRepository;
 import com.aixpertsoft.hogwarts.repository.WizardSpellRepository;
-import com.aixpertsoft.hogwarts.service.NotFound;
+import com.aixpertsoft.hogwarts.rest.dto.SpellDto;
+import com.aixpertsoft.hogwarts.rest.dto.SpellInput;
 import com.aixpertsoft.hogwarts.service.SpellService;
-import com.aixpertsoft.hogwarts.view.CasterRow;
+import com.aixpertsoft.jakartadata.core.NotFound;
+import com.aixpertsoft.jakartadata.core.Paging;
+import com.aixpertsoft.jakartadata.core.Rows;
+
 import jakarta.data.Order;
 import jakarta.data.page.Page;
 import jakarta.inject.Inject;
@@ -59,7 +64,7 @@ public class SpellResource {
         return Paging.dto(result, s -> SpellDto.of(s, casters == null ? null : casters.getOrDefault(s.getId(), List.of())));
     }
 
-    /** @Find with one parameter, ANDed with a dynamic order: GET /api/spells/category/CHARM?sort=-difficulty */
+    /** {@code @Find} with one parameter, ANDed with a dynamic order: GET /api/spells/category/CHARM?sort=-difficulty */
     @GET
     @Path("category/{category}")
     public List<SpellDto> byCategory(@PathParam("category") SpellCategory category, @QueryParam("sort") String sort) {

@@ -3,6 +3,10 @@ package com.aixpertsoft.hogwarts.service;
 import com.aixpertsoft.hogwarts.entity.Spell;
 import com.aixpertsoft.hogwarts.repository.SpellRepository;
 import com.aixpertsoft.hogwarts.repository.WizardSpellRepository;
+import com.aixpertsoft.jakartadata.core.Conflict;
+import com.aixpertsoft.jakartadata.core.NotFound;
+import com.aixpertsoft.jakartadata.core.RuleViolation;
+
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;

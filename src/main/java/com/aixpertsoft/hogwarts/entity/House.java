@@ -1,5 +1,7 @@
 package com.aixpertsoft.hogwarts.entity;
 
+import com.aixpertsoft.hogwarts.entity.base.HouseBase;
+
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 

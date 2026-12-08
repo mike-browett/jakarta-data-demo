@@ -3,6 +3,9 @@ package com.aixpertsoft.hogwarts.service;
 import com.aixpertsoft.hogwarts.entity.House;
 import com.aixpertsoft.hogwarts.repository.HouseRepository;
 import com.aixpertsoft.hogwarts.repository.WizardRepository;
+import com.aixpertsoft.jakartadata.core.Conflict;
+import com.aixpertsoft.jakartadata.core.NotFound;
+
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;

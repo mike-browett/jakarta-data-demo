@@ -1,11 +1,16 @@
 package com.aixpertsoft.hogwarts.rest;
 
 import com.aixpertsoft.hogwarts.entity.House;
-import com.aixpertsoft.hogwarts.entity._HouseBase;
+import com.aixpertsoft.hogwarts.entity.base._HouseBase;
+import com.aixpertsoft.hogwarts.entity.dto.MemberRow;
 import com.aixpertsoft.hogwarts.repository.HouseRepository;
 import com.aixpertsoft.hogwarts.repository.WizardRepository;
+import com.aixpertsoft.hogwarts.rest.dto.HouseDto;
+import com.aixpertsoft.hogwarts.rest.dto.HouseInput;
 import com.aixpertsoft.hogwarts.service.HouseService;
-import com.aixpertsoft.hogwarts.view.MemberRow;
+import com.aixpertsoft.jakartadata.core.Paging;
+import com.aixpertsoft.jakartadata.core.Rows;
+
 import jakarta.data.page.Page;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;

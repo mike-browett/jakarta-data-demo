@@ -1,5 +1,7 @@
 package com.aixpertsoft.hogwarts.entity;
 
+import com.aixpertsoft.hogwarts.entity.base.ProfessorBase;
+
 import jakarta.persistence.DiscriminatorValue;
 import jakarta.persistence.Entity;
 

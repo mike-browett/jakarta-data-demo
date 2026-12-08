@@ -1,5 +1,7 @@
 package com.aixpertsoft.hogwarts.entity;
 
+import com.aixpertsoft.hogwarts.entity.base.WizardSpellBase;
+
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;

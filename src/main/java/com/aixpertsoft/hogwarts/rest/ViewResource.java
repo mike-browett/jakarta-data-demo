@@ -1,9 +1,11 @@
 package com.aixpertsoft.hogwarts.rest;
 
-import com.aixpertsoft.hogwarts.repository.HogwartsViews;
-import com.aixpertsoft.hogwarts.view.HouseRoster;
-import com.aixpertsoft.hogwarts.view.SpellBookEntry;
-import com.aixpertsoft.hogwarts.view.WizardOverview;
+import com.aixpertsoft.hogwarts.repository.views.HogwartsViews;
+import com.aixpertsoft.hogwarts.repository.views.HouseRoster;
+import com.aixpertsoft.hogwarts.repository.views.SpellBookEntry;
+import com.aixpertsoft.hogwarts.repository.views.WizardOverview;
+import com.aixpertsoft.jakartadata.core.Paging;
+
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;

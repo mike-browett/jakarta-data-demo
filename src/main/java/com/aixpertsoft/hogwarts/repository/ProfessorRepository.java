@@ -1,6 +1,7 @@
 package com.aixpertsoft.hogwarts.repository;
 
 import com.aixpertsoft.hogwarts.entity.Professor;
+
 import jakarta.data.repository.CrudRepository;
 import jakarta.data.repository.Find;
 import jakarta.data.repository.Query;

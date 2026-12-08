@@ -1,5 +1,7 @@
 package com.aixpertsoft.hogwarts.repository;
 
+import com.aixpertsoft.hogwarts.repository.base.HouseRepositoryBase;
+
 import jakarta.data.repository.Repository;
 
 /**
