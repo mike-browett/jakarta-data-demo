@@ -8,7 +8,7 @@ import com.aixpertsoft.hogwarts.entity.base._WizardBase;
 import com.aixpertsoft.hogwarts.repository.entity.HouseRepository;
 import com.aixpertsoft.hogwarts.repository.entity.WizardRepository;
 import com.aixpertsoft.hogwarts.repository.entity.WizardSpellRepository;
-import com.aixpertsoft.hogwarts.repository.views.dto.KnownSpellRow;
+import com.aixpertsoft.hogwarts.repository.views.dto.KnownSpellRelationViewRow;
 import com.aixpertsoft.hogwarts.rest.dto.WizardDTO;
 import com.aixpertsoft.hogwarts.rest.dto.WizardRequests;
 import com.aixpertsoft.hogwarts.rest.dto.WizardSpellRequests;
@@ -126,7 +126,7 @@ public class WizardResource {
     /** The relation WizardSpell: learn a spell (or change its level), forget it. */
     @POST
     @Path("{id}/spells")
-    public List<KnownSpellRow> learn(@PathParam("id") UUID id, @Valid WizardSpellRequests.Learn input) {
+    public List<KnownSpellRelationViewRow> learn(@PathParam("id") UUID id, @Valid WizardSpellRequests.Learn input) {
         service.learn(id, input.spell(), input.level(), input.favourite(), input.acquiredOn());
         return wizardSpells.knownBy(List.of(id));
     }
@@ -141,7 +141,7 @@ public class WizardResource {
     private java.util.function.Function<Wizard, WizardDTO> withRelations(List<Wizard> page, String include) {
         Set<String> relations = Rows.include(include, Set.of("spells"));
         List<UUID> ids = page.stream().map(Wizard::getId).toList();
-        Map<UUID, List<KnownSpellRow>> spellsOf = relations.contains("spells") ? Rows.byParent(wizardSpells.knownBy(ids), KnownSpellRow::wizardId) : null;
+        Map<UUID, List<KnownSpellRelationViewRow>> spellsOf = relations.contains("spells") ? Rows.byParent(wizardSpells.knownBy(ids), KnownSpellRelationViewRow::wizardId) : null;
         return w -> WizardDTO.of(w,
                 spellsOf == null ? null : spellsOf.getOrDefault(w.getId(), List.of()));
     }

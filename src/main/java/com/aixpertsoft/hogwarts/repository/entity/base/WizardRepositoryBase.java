@@ -1,7 +1,7 @@
 package com.aixpertsoft.hogwarts.repository.entity.base;
 
 import com.aixpertsoft.hogwarts.entity.Wizard;
-import com.aixpertsoft.hogwarts.repository.views.dto.MemberRow;
+import com.aixpertsoft.hogwarts.repository.views.dto.MemberRelationViewRow;
 
 import jakarta.data.Order;
 import jakarta.data.page.CursoredPage;
@@ -41,7 +41,7 @@ public interface WizardRepositoryBase extends CrudRepository<Wizard, Long> {
 
     /** The relation HouseMembers for many houses in one query (no query per house). */
     @Query("select w.house.id, w.id, w.type, w.name, w.schoolStatus from Wizard w where w.house.id in :houseIds order by w.house.id, w.name")
-    List<MemberRow> membersOf(Collection<UUID> houseIds);
+    List<MemberRelationViewRow> membersOf(Collection<UUID> houseIds);
 
     @Query("select count(w) from Wizard w where w.house.id = :houseId")
     long countMembers(UUID houseId);

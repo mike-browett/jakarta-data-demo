@@ -4,7 +4,7 @@ import com.aixpertsoft.hogwarts.entity.House;
 import com.aixpertsoft.hogwarts.entity.base._HouseBase;
 import com.aixpertsoft.hogwarts.repository.entity.HouseRepository;
 import com.aixpertsoft.hogwarts.repository.entity.WizardRepository;
-import com.aixpertsoft.hogwarts.repository.views.dto.MemberRow;
+import com.aixpertsoft.hogwarts.repository.views.dto.MemberRelationViewRow;
 import com.aixpertsoft.hogwarts.rest.dto.HouseDTO;
 import com.aixpertsoft.hogwarts.rest.dto.HouseRequests;
 import com.aixpertsoft.hogwarts.service.HouseService;
@@ -58,8 +58,8 @@ public class HouseResource {
                                          @QueryParam("sort") String sort, @QueryParam("include") String include) {
         // the static metamodel (_HouseBase.name): a type-safe sort, here the default one
         Page<House> result = houses.paged(Paging.request(page, size), Paging.order(sort, SORTABLE, _HouseBase.name.asc()));
-        Map<UUID, List<MemberRow>> members = Rows.include(include, Set.of("members")).contains("members")
-                ? Rows.byParent(wizards.membersOf(result.content().stream().map(House::getId).toList()), MemberRow::houseId)
+        Map<UUID, List<MemberRelationViewRow>> members = Rows.include(include, Set.of("members")).contains("members")
+                ? Rows.byParent(wizards.membersOf(result.content().stream().map(House::getId).toList()), MemberRelationViewRow::houseId)
                 : null;
         return Paging.dto(result, h -> HouseDTO.of(h, members == null ? null : members.getOrDefault(h.getId(), List.of())));
     }
@@ -72,7 +72,7 @@ public class HouseResource {
 
     @GET
     @Path("{id}/members")
-    public List<MemberRow> members(@PathParam("id") UUID id) {
+    public List<MemberRelationViewRow> members(@PathParam("id") UUID id) {
         service.find(id);
         return wizards.membersOf(List.of(id));
     }

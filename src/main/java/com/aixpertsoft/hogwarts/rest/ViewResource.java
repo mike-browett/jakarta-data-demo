@@ -1,9 +1,9 @@
 package com.aixpertsoft.hogwarts.rest;
 
 import com.aixpertsoft.hogwarts.repository.views.HogwartsViews;
-import com.aixpertsoft.hogwarts.repository.views.dto.HouseRoster;
-import com.aixpertsoft.hogwarts.repository.views.dto.SpellBookEntry;
-import com.aixpertsoft.hogwarts.repository.views.dto.WizardOverview;
+import com.aixpertsoft.hogwarts.repository.views.dto.HouseRosterViewRow;
+import com.aixpertsoft.hogwarts.repository.views.dto.SpellBookViewRow;
+import com.aixpertsoft.hogwarts.repository.views.dto.WizardOverviewViewRow;
 import com.aixpertsoft.jakartadata.core.Paging;
 
 import jakarta.inject.Inject;
@@ -26,21 +26,21 @@ public class ViewResource {
 
     @GET
     @Path("wizard-overview")
-    public Paging.PageDTO<WizardOverview> wizardOverview(@QueryParam("name") String name, @QueryParam("page") Long page,
+    public Paging.PageDTO<WizardOverviewViewRow> wizardOverview(@QueryParam("name") String name, @QueryParam("page") Long page,
                                                          @QueryParam("size") Integer size) {
         return Paging.dto(views.wizardOverview(like(name), Paging.request(page, size)), Function.identity());
     }
 
     @GET
     @Path("spell-book")
-    public Paging.PageDTO<SpellBookEntry> spellBook(@QueryParam("name") String name, @QueryParam("page") Long page,
+    public Paging.PageDTO<SpellBookViewRow> spellBook(@QueryParam("name") String name, @QueryParam("page") Long page,
                                                     @QueryParam("size") Integer size) {
         return Paging.dto(views.spellBook(like(name), Paging.request(page, size)), Function.identity());
     }
 
     @GET
     @Path("house-roster")
-    public List<HouseRoster> houseRoster() {
+    public List<HouseRosterViewRow> houseRoster() {
         return views.houseRoster();
     }
 

@@ -77,9 +77,9 @@ Three things to know before going further:
 | Offset paging with total | yes | `PageRequest.ofPage(page, size, true)` → `Page` (count query). Without total: `withoutTotal()`. |
 | Cursor (keyset) paging | yes | `CursoredPage`, `PageRequest.afterCursor(Cursor.forKey(name, objNr))`. The order must be unique (we append `objNr`). |
 | Filters from the client (`FilterCriteria` → HQL) | open | Not in Jakarta Data 1.0. Options: Hibernate's `Restriction<T>` parameter on a `@Find` (Hibernate 7), or a resource accessor method `StatelessSession session()` in the repository and our HQL builder on it. To try next. |
-| Views (flat) | yes | `@Query("select ... from Wizard w left join w.house h where ...")` into a record (`WizardOverview`), with paging. A repository without an entity (`HogwartsViews`). |
+| Views (flat) | yes | `@Query("select ... from Wizard w left join w.house h where ...")` into a record (`WizardOverviewViewRow`), with paging. A repository without an entity (`HogwartsViews`). |
 | Relations of a page of parents | yes | One query per relation: `select ws.wizard.id, s.id, ... from WizardSpell ws join ws.spell s where ws.wizard.id in :wizardIds` into a record, grouped by parent in Java (`Rows.byParent`). Fixed number of statements. |
-| Joins into views with aggregates | yes | `HouseRoster`: `left join Wizard w on w.house = h group by ...`. |
+| Joins into views with aggregates | yes | `HouseRosterViewRow`: `left join Wizard w on w.house = h group by ...`. |
 
 ### Platform
 
@@ -94,7 +94,7 @@ Three things to know before going further:
 
 ## To decide
 
-* **Query records in the API.** `HouseDTO` contains `MemberRow` as it is (`List<MemberRow> members`): the JSON of
+* **Query records in the API.** `HouseDTO` contains `MemberRelationViewRow` as it is (`List<MemberRelationViewRow> members`): the JSON of
   the API is the shape of the query (`houseId` repeated in every member; a change of the query changes the API). A
   generator should separate them: `MemberDTO` in `rest.dto`, mapped from the row, so that the HTTP contract stays
   when the query changes. The demo keeps one record for both.

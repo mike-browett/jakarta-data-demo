@@ -5,7 +5,7 @@ import com.aixpertsoft.hogwarts.entity.SpellCategory;
 import com.aixpertsoft.hogwarts.entity.base._SpellBase;
 import com.aixpertsoft.hogwarts.repository.entity.SpellRepository;
 import com.aixpertsoft.hogwarts.repository.entity.WizardSpellRepository;
-import com.aixpertsoft.hogwarts.repository.views.dto.CasterRow;
+import com.aixpertsoft.hogwarts.repository.views.dto.CasterRelationViewRow;
 import com.aixpertsoft.hogwarts.rest.dto.SpellDTO;
 import com.aixpertsoft.hogwarts.rest.dto.SpellRequests;
 import com.aixpertsoft.hogwarts.service.SpellService;
@@ -58,8 +58,8 @@ public class SpellResource {
     public Paging.PageDTO<SpellDTO> list(@QueryParam("page") Long page, @QueryParam("size") Integer size,
                                          @QueryParam("sort") String sort, @QueryParam("include") String include) {
         Page<Spell> result = spells.paged(Paging.request(page, size), Paging.order(sort, SORTABLE, _SpellBase.name.asc()));
-        Map<UUID, List<CasterRow>> casters = Rows.include(include, Set.of("casters")).contains("casters")
-                ? Rows.byParent(wizardSpells.castersOf(result.content().stream().map(Spell::getId).toList()), CasterRow::spellId)
+        Map<UUID, List<CasterRelationViewRow>> casters = Rows.include(include, Set.of("casters")).contains("casters")
+                ? Rows.byParent(wizardSpells.castersOf(result.content().stream().map(Spell::getId).toList()), CasterRelationViewRow::spellId)
                 : null;
         return Paging.dto(result, s -> SpellDTO.of(s, casters == null ? null : casters.getOrDefault(s.getId(), List.of())));
     }

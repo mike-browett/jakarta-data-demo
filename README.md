@@ -86,8 +86,8 @@ src/main/java/com/aixpertsoft/hogwarts/
     entity/     XxxRepository (ours)
       base/     XxxRepositoryBase (generated)
     views/      HogwartsViews (the views)
-      dto/      the records the queries fill: views (WizardOverview, SpellBookEntry, HouseRoster) and the
-                relations read for many parents (MemberRow, KnownSpellRow, CasterRow)
+      dto/      the records the queries fill: views (WizardOverviewViewRow, SpellBookViewRow, HouseRosterViewRow) and the
+                relations read for many parents (MemberRelationViewRow, KnownSpellRelationViewRow, CasterRelationViewRow)
   service/      behaviour: rules, handlers, delete rules
   rest/         JAX-RS resources
     dto/        the JSON of the API: XxxDTO (out), XxxRequests.Create / .Update (in)
