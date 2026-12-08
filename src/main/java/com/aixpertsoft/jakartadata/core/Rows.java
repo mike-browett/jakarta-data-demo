@@ -29,9 +29,4 @@ public final class Rows {
         }
         return names;
     }
-
-    public static long changeCount(Long changeCount) {
-        if (changeCount == null) throw new jakarta.ws.rs.BadRequestException("changeCount is required for an update (optimistic locking)");
-        return changeCount;
-    }
 }

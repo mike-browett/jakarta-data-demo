@@ -9,9 +9,9 @@ import com.aixpertsoft.hogwarts.repository.entity.HouseRepository;
 import com.aixpertsoft.hogwarts.repository.entity.WizardRepository;
 import com.aixpertsoft.hogwarts.repository.entity.WizardSpellRepository;
 import com.aixpertsoft.hogwarts.repository.views.dto.KnownSpellRow;
-import com.aixpertsoft.hogwarts.rest.dto.LearnInput;
 import com.aixpertsoft.hogwarts.rest.dto.WizardDto;
-import com.aixpertsoft.hogwarts.rest.dto.WizardInput;
+import com.aixpertsoft.hogwarts.rest.dto.WizardRequests;
+import com.aixpertsoft.hogwarts.rest.dto.WizardSpellRequests;
 import com.aixpertsoft.hogwarts.service.WizardService;
 import com.aixpertsoft.jakartadata.core.Paging;
 import com.aixpertsoft.jakartadata.core.Rows;
@@ -103,7 +103,7 @@ public class WizardResource {
     }
 
     @POST
-    public Response create(@Valid WizardInput input, @Context UriInfo uri) {
+    public Response create(@Valid WizardRequests.Create input, @Context UriInfo uri) {
         Wizard wizard = input.professor() ? new Professor() : new Wizard();
         apply(input, wizard);
         wizard = service.create(wizard);
@@ -113,8 +113,8 @@ public class WizardResource {
 
     @PUT
     @Path("{id}")
-    public WizardDto update(@PathParam("id") UUID id, @Valid WizardInput input) {
-        return WizardDto.of(service.update(id, Rows.changeCount(input.changeCount()), w -> apply(input, w)), null);
+    public WizardDto update(@PathParam("id") UUID id, @Valid WizardRequests.Update input) {
+        return WizardDto.of(service.update(id, input.changeCount(), w -> apply(input, w)), null);
     }
 
     @DELETE
@@ -126,7 +126,7 @@ public class WizardResource {
     /** The relation WizardSpell: learn a spell (or change its level), forget it. */
     @POST
     @Path("{id}/spells")
-    public List<KnownSpellRow> learn(@PathParam("id") UUID id, @Valid LearnInput input) {
+    public List<KnownSpellRow> learn(@PathParam("id") UUID id, @Valid WizardSpellRequests.Learn input) {
         service.learn(id, input.spell(), input.level(), input.favourite(), input.acquiredOn());
         return wizardSpells.knownBy(List.of(id));
     }
@@ -146,7 +146,7 @@ public class WizardResource {
                 spellsOf == null ? null : spellsOf.getOrDefault(w.getId(), List.of()));
     }
 
-    private void apply(WizardInput input, Wizard w) {
+    private void apply(WizardRequests.Fields input, Wizard w) {
         if (input.professor() != (w instanceof Professor)) throw new BadRequestException("The type of a wizard does not change");
         w.setName(input.name());
         w.setYearOfBirth(input.yearOfBirth());

@@ -1,0 +1,1697 @@
+{
+  "info": {
+    "name": "jakarta-data-demo",
+    "description": "Tests of the Jakarta Data demo (repositories, queries, paging, relations of a page, rules) against a deployed jakarta-data-demo.war. Run in order: the folders save ids for the next ones. The demo data is loaded at every deployment.\n\n`npx newman run postman/jakarta-data-demo.postman_collection.json`",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080/jakarta-data-demo/api"
+    },
+    {
+      "key": "runId",
+      "value": ""
+    },
+    {
+      "key": "gryffindor",
+      "value": ""
+    },
+    {
+      "key": "alohomora",
+      "value": ""
+    },
+    {
+      "key": "crucio",
+      "value": ""
+    },
+    {
+      "key": "cursor",
+      "value": ""
+    },
+    {
+      "key": "lastOfPage1",
+      "value": ""
+    },
+    {
+      "key": "wizard",
+      "value": ""
+    },
+    {
+      "key": "spell",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Setup",
+      "description": "Reads the ids the other folders use; a run id makes the names of new rows unique.",
+      "item": [
+        {
+          "name": "House roster (view, finds Gryffindor)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/views/house-roster",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "views",
+                "house-roster"
+              ],
+              "query": []
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"runId\", Date.now().toString(36));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const houses = pm.response.json();",
+                  "pm.test(\"4 houses or more, each with a member count\", () => {",
+                  "    pm.expect(houses.length).to.be.at.least(4);",
+                  "    houses.forEach(h => pm.expect(h.members).to.be.a(\"number\"));",
+                  "});",
+                  "pm.collectionVariables.set(\"gryffindor\", houses.find(h => h.name === \"Gryffindor\").id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Spell by alternate key (Alohomora)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/spells/by/incantation/Alohomora",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "spells",
+                "by",
+                "incantation",
+                "Alohomora"
+              ],
+              "query": []
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"alohomora\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Spell by alternate key (Crucio)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/spells/by/incantation/Crucio",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "spells",
+                "by",
+                "incantation",
+                "Crucio"
+              ],
+              "query": []
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"crucio\", pm.response.json().id);",
+                  "pm.test(\"unforgivable\", () => pm.expect(pm.response.json().unforgivable).to.be.true);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Paging and sorting",
+      "description": "Offset paging (Page, with the total), cursor paging (CursoredPage), Order from ?sort.",
+      "item": [
+        {
+          "name": "Page of wizards, sorted",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/wizards?page=2&size=10&sort=-yearOfBirth,name",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wizards"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "2"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                },
+                {
+                  "key": "sort",
+                  "value": "-yearOfBirth,name"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const p = pm.response.json();",
+                  "pm.test(\"page 2 of 10, with the total\", () => {",
+                  "    pm.expect(p.page).to.eql(2); pm.expect(p.size).to.eql(10); pm.expect(p.items.length).to.eql(10);",
+                  "    pm.expect(p.totalElements).to.be.at.least(130); pm.expect(p.hasNext).to.be.true;",
+                  "});",
+                  "pm.test(\"sorted by yearOfBirth descending\", () => {",
+                  "    const years = p.items.map(w => w.yearOfBirth);",
+                  "    pm.expect(years).to.eql([...years].sort((a, b) => b - a));",
+                  "});",
+                  "pm.test(\"no relations without include\", () => p.items.forEach(w => pm.expect(w).to.not.have.property(\"spells\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cursor, page 1",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/wizards/cursor?size=3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wizards",
+                "cursor"
+              ],
+              "query": [
+                {
+                  "key": "size",
+                  "value": "3"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const p = pm.response.json();",
+                  "pm.test(\"3 items and a next cursor\", () => { pm.expect(p.items.length).to.eql(3); pm.expect(p.next).to.be.a(\"string\"); });",
+                  "pm.collectionVariables.set(\"cursor\", p.next);",
+                  "pm.collectionVariables.set(\"lastOfPage1\", p.items[2].name);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cursor, page 2 (after the cursor)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/wizards/cursor?size=3&after={{cursor}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wizards",
+                "cursor"
+              ],
+              "query": [
+                {
+                  "key": "size",
+                  "value": "3"
+                },
+                {
+                  "key": "after",
+                  "value": "{{cursor}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const p = pm.response.json();",
+                  "pm.test(\"continues after page 1 (by name)\", () => {",
+                  "    pm.expect(p.items[0].name > pm.collectionVariables.get(\"lastOfPage1\")).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Order at run time on a @Find",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/spells/category/CHARM?sort=-difficulty,name",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "spells",
+                "category",
+                "CHARM"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "-difficulty,name"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const spells = pm.response.json();",
+                  "pm.test(\"only charms, difficulty descending\", () => {",
+                  "    spells.forEach(s => pm.expect(s.category).to.eql(\"CHARM\"));",
+                  "    const d = spells.map(s => s.difficulty); pm.expect(d).to.eql([...d].sort((a, b) => b - a));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sort by a field that is not allowed",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/wizards?sort=wand",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wizards"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "wand"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"problem http400\", () => pm.expect(pm.response.json().code).to.eql(\"http400\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Relations of a page",
+      "description": "One query per relation for the whole page (where x.parent.id in :ids), grouped by parent: ?include=.",
+      "item": [
+        {
+          "name": "Wizards with their spells",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/wizards?size=20&sort=name&include=spells",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wizards"
+              ],
+              "query": [
+                {
+                  "key": "size",
+                  "value": "20"
+                },
+                {
+                  "key": "sort",
+                  "value": "name"
+                },
+                {
+                  "key": "include",
+                  "value": "spells"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const p = pm.response.json();",
+                  "pm.test(\"every wizard has a spells list\", () => p.items.forEach(w => pm.expect(w.spells).to.be.an(\"array\")));",
+                  "pm.test(\"rows belong to their wizard\", () => p.items.forEach(w => w.spells.forEach(s => pm.expect(s.wizardId).to.eql(w.id))));",
+                  "pm.test(\"Harry Potter knows 3 spells\", () => pm.expect(p.items.find(w => w.name === \"Harry Potter\").spells.length).to.eql(3));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Houses with their members",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/houses?sort=name&include=members",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "houses"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "name"
+                },
+                {
+                  "key": "include",
+                  "value": "members"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const p = pm.response.json();",
+                  "pm.test(\"members grouped by house\", () => p.items.forEach(h => h.members.forEach(m => pm.expect(m.houseId).to.eql(h.id))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Spells with their casters",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/spells?sort=name&include=casters",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "spells"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "name"
+                },
+                {
+                  "key": "include",
+                  "value": "casters"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const p = pm.response.json();",
+                  "pm.test(\"Levitation Charm has 3 casters\", () => pm.expect(p.items.find(s => s.name === \"Levitation Charm\").casters.length).to.eql(3));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Members of one house",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/houses/{{gryffindor}}/members",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "houses",
+                "{{gryffindor}}",
+                "members"
+              ],
+              "query": []
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"members of Gryffindor\", () => pm.response.json().forEach(m => pm.expect(m.houseId).to.eql(pm.collectionVariables.get(\"gryffindor\"))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Relation that does not exist",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/wizards?include=owls",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wizards"
+              ],
+              "query": [
+                {
+                  "key": "include",
+                  "value": "owls"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"problem http400\", () => pm.expect(pm.response.json().code).to.eql(\"http400\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Finders and views",
+      "description": "@Find on a subclass repository with a static @OrderBy, flat views (@Query into records).",
+      "item": [
+        {
+          "name": "Professors by subject",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/professors?subject=Potions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "professors"
+              ],
+              "query": [
+                {
+                  "key": "subject",
+                  "value": "Potions"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Snape, a professor with his house\", () => { const p = pm.response.json()[0];",
+                  "    pm.expect(p.name).to.eql(\"Severus Snape\"); pm.expect(p.type).to.eql(\"PROFESSOR\"); pm.expect(p.houseName).to.eql(\"Slytherin\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "View wizard-overview",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/views/wizard-overview?name=%25potter%25",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "views",
+                "wizard-overview"
+              ],
+              "query": [
+                {
+                  "key": "name",
+                  "value": "%25potter%25"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Harry, with his house name\", () => { const w = pm.response.json().items[0];",
+                  "    pm.expect(w.name).to.eql(\"Harry Potter\"); pm.expect(w.house).to.eql(\"Gryffindor\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "View spell-book",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/views/spell-book?name=%25us&size=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "views",
+                "spell-book"
+              ],
+              "query": [
+                {
+                  "key": "name",
+                  "value": "%25us"
+                },
+                {
+                  "key": "size",
+                  "value": "5"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"names or incantations ending in us\", () => pm.response.json().items.forEach(s =>",
+                  "    pm.expect(/us$/i.test(s.name) || /us$/i.test(s.incantation)).to.be.true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unknown wizard",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/wizards/00000000-0000-0000-0000-000000000000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wizards",
+                "00000000-0000-0000-0000-000000000000"
+              ],
+              "query": []
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"problem notFound\", () => pm.expect(pm.response.json().code).to.eql(\"notFound\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Wizard: create, update, rules",
+      "description": "insert / update through the service: the \"before\" handler tidyNames, validations, optimistic locking (changeCount).",
+      "item": [
+        {
+          "name": "Create a wizard",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/wizards",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wizards"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"  Neville   Longbottom {{runId}} \",\n  \"yearOfBirth\": 1980,\n  \"enrolledOn\": \"1991-09-01\",\n  \"house\": \"{{gryffindor}}\",\n  \"wand\": {\n    \"wood\": \"Cherry\",\n    \"core\": \"Unicorn hair\",\n    \"lengthInches\": 13\n  },\n  \"trunk\": {\n    \"toad\": \"Trevor\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "const w = pm.response.json();",
+                  "pm.collectionVariables.set(\"wizard\", w.id);",
+                  "pm.test(\"tidyNames: no extra spaces\", () => pm.expect(w.name).to.eql(\"Neville Longbottom \" + pm.collectionVariables.get(\"runId\")));",
+                  "pm.test(\"JSON columns kept\", () => { pm.expect(w.wand.wood).to.eql(\"Cherry\"); pm.expect(w.trunk.toad).to.eql(\"Trevor\"); });",
+                  "pm.test(\"changeCount 0, timestamps set\", () => { pm.expect(w.changeCount).to.eql(0); pm.expect(w.creationDate).to.be.a(\"string\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update with the changeCount",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/wizards/{{wizard}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wizards",
+                "{{wizard}}"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Neville Longbottom {{runId}}\",\n  \"yearOfBirth\": 1980,\n  \"enrolledOn\": \"1991-09-01\",\n  \"house\": \"{{gryffindor}}\",\n  \"patronus\": \"NONE\",\n  \"changeCount\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"changeCount 1\", () => pm.expect(pm.response.json().changeCount).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update with a stale changeCount",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/wizards/{{wizard}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wizards",
+                "{{wizard}}"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Neville Longbottom {{runId}}\",\n  \"house\": \"{{gryffindor}}\",\n  \"enrolledOn\": \"1991-09-01\",\n  \"changeCount\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"problem staleChangeCount\", () => pm.expect(pm.response.json().code).to.eql(\"staleChangeCount\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update without changeCount",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/wizards/{{wizard}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wizards",
+                "{{wizard}}"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Neville Longbottom {{runId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"problem invalid\", () => pm.expect(pm.response.json().code).to.eql(\"invalid\"));",
+                  "pm.test(\"names changeCount\", () => pm.expect(pm.response.json().message).to.include(\"changeCount\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rule enrolledNotInFuture",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/wizards",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wizards"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Future {{runId}}\",\n  \"house\": \"{{gryffindor}}\",\n  \"enrolledOn\": \"2099-01-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"problem enrolledNotInFuture\", () => pm.expect(pm.response.json().code).to.eql(\"enrolledNotInFuture\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rule subjectRequired (professor)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/wizards",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wizards"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"PROFESSOR\",\n  \"name\": \"Gilderoy Lockhart {{runId}}\",\n  \"house\": \"{{gryffindor}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"problem subjectRequired\", () => pm.expect(pm.response.json().code).to.eql(\"subjectRequired\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bean Validation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/wizards",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wizards"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\",\n  \"yearOfBirth\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"problem invalid\", () => pm.expect(pm.response.json().code).to.eql(\"invalid\"));",
+                  "pm.test(\"names both fields\", () => { const m = pm.response.json().message;",
+                  "    pm.expect(m).to.include(\"name\"); pm.expect(m).to.include(\"yearOfBirth\"); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WizardSpell (M:N with fields)",
+      "description": "The relation as an entity: level, favourite, acquiredOn (today when not given, not in the future).",
+      "item": [
+        {
+          "name": "Learn a spell",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/wizards/{{wizard}}/spells",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wizards",
+                "{{wizard}}",
+                "spells"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"spell\": \"{{alohomora}}\",\n  \"level\": 3,\n  \"favourite\": true,\n  \"acquiredOn\": \"1992-03-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const row = pm.response.json().find(r => r.spellId === pm.collectionVariables.get(\"alohomora\"));",
+                  "pm.test(\"link with its fields\", () => { pm.expect(row.level).to.eql(3); pm.expect(row.favourite).to.be.true; pm.expect(row.acquiredOn).to.eql(\"1992-03-01\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Learn again: changes the link",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/wizards/{{wizard}}/spells",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wizards",
+                "{{wizard}}",
+                "spells"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"spell\": \"{{alohomora}}\",\n  \"level\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const rows = pm.response.json().filter(r => r.spellId === pm.collectionVariables.get(\"alohomora\"));",
+                  "pm.test(\"one link, level 5, acquiredOn kept\", () => { pm.expect(rows.length).to.eql(1); pm.expect(rows[0].level).to.eql(5); pm.expect(rows[0].acquiredOn).to.eql(\"1992-03-01\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rule acquiredNotInFuture",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/wizards/{{wizard}}/spells",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wizards",
+                "{{wizard}}",
+                "spells"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"spell\": \"{{alohomora}}\",\n  \"level\": 3,\n  \"acquiredOn\": \"2099-01-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"problem acquiredNotInFuture\", () => pm.expect(pm.response.json().code).to.eql(\"acquiredNotInFuture\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The wizard with its spells",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/wizards/{{wizard}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wizards",
+                "{{wizard}}"
+              ],
+              "query": []
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"knows Alohomora\", () => pm.expect(pm.response.json().spells.map(s => s.spell)).to.include(\"Alohomora\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete rule restrict: a known spell",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/spells/{{alohomora}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "spells",
+                "{{alohomora}}"
+              ],
+              "query": []
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"problem spellIsKnown\", () => pm.expect(pm.response.json().code).to.eql(\"spellIsKnown\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Forget the spell",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/wizards/{{wizard}}/spells/{{alohomora}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wizards",
+                "{{wizard}}",
+                "spells",
+                "{{alohomora}}"
+              ],
+              "query": []
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Forget it again",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/wizards/{{wizard}}/spells/{{alohomora}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wizards",
+                "{{wizard}}",
+                "spells",
+                "{{alohomora}}"
+              ],
+              "query": []
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"problem notFound\", () => pm.expect(pm.response.json().code).to.eql(\"notFound\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Spell: CRUD, bulk update, rules",
+      "description": "CrudRepository insert/update/delete, a bulk update (@Query \"update ...\"), the rule unforgivableIsForever.",
+      "item": [
+        {
+          "name": "Create a spell",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/spells",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "spells"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Nox {{runId}}\",\n  \"incantation\": \"Nox {{runId}}\",\n  \"category\": \"CHARM\",\n  \"difficulty\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"spell\", pm.response.json().id);",
+                  "pm.test(\"defaults\", () => pm.expect(pm.response.json().taughtInYear).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Duplicate incantation (unique key: EntityExistsException)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/spells",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "spells"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Nox again {{runId}}\",\n  \"incantation\": \"Nox {{runId}}\",\n  \"category\": \"CHARM\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"problem exists\", () => pm.expect(pm.response.json().code).to.eql(\"exists\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bulk update: charms get harder",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/spells/harder?category=CHARM",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "spells",
+                "harder"
+              ],
+              "query": [
+                {
+                  "key": "category",
+                  "value": "CHARM"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"some rows changed\", () => pm.expect(pm.response.json().changed).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rule unforgivableIsForever",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/spells/{{crucio}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "spells",
+                "{{crucio}}"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Cruciatus Curse\",\n  \"incantation\": \"Crucio\",\n  \"category\": \"CURSE\",\n  \"unforgivable\": false,\n  \"changeCount\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"problem unforgivableIsForever\", () => pm.expect(pm.response.json().code).to.eql(\"unforgivableIsForever\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete the spell",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/spells/{{spell}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "spells",
+                "{{spell}}"
+              ],
+              "query": []
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Deleted",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/spells/{{spell}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "spells",
+                "{{spell}}"
+              ],
+              "query": []
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"problem notFound\", () => pm.expect(pm.response.json().code).to.eql(\"notFound\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Delete rules",
+      "description": "restrict (409) checked in the service; cascade of the links done by the service before the delete.",
+      "item": [
+        {
+          "name": "Delete rule restrict: a house with members",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/houses/{{gryffindor}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "houses",
+                "{{gryffindor}}"
+              ],
+              "query": []
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"problem houseHasMembers\", () => pm.expect(pm.response.json().code).to.eql(\"houseHasMembers\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Learn a spell before deleting",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/wizards/{{wizard}}/spells",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wizards",
+                "{{wizard}}",
+                "spells"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"spell\": \"{{alohomora}}\",\n  \"level\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete the wizard (its links go first)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/wizards/{{wizard}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wizards",
+                "{{wizard}}"
+              ],
+              "query": []
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Deleted",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/wizards/{{wizard}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wizards",
+                "{{wizard}}"
+              ],
+              "query": []
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"problem notFound\", () => pm.expect(pm.response.json().code).to.eql(\"notFound\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Alohomora can be deleted now? No: others know it",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/spells/{{alohomora}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "spells",
+                "{{alohomora}}"
+              ],
+              "query": []
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"problem spellIsKnown\", () => pm.expect(pm.response.json().code).to.eql(\"spellIsKnown\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

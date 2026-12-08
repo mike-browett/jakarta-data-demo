@@ -7,7 +7,7 @@ import com.aixpertsoft.hogwarts.repository.entity.SpellRepository;
 import com.aixpertsoft.hogwarts.repository.entity.WizardSpellRepository;
 import com.aixpertsoft.hogwarts.repository.views.dto.CasterRow;
 import com.aixpertsoft.hogwarts.rest.dto.SpellDto;
-import com.aixpertsoft.hogwarts.rest.dto.SpellInput;
+import com.aixpertsoft.hogwarts.rest.dto.SpellRequests;
 import com.aixpertsoft.hogwarts.service.SpellService;
 import com.aixpertsoft.jakartadata.core.NotFound;
 import com.aixpertsoft.jakartadata.core.Paging;
@@ -88,9 +88,9 @@ public class SpellResource {
     }
 
     @POST
-    public Response create(@Valid SpellInput input, @Context UriInfo uri) {
+    public Response create(@Valid SpellRequests.Create input, @Context UriInfo uri) {
         Spell spell = new Spell();
-        apply(input, spell);
+        input.applyTo(spell);
         spell = service.create(spell);
         return Response.created(uri.getAbsolutePathBuilder().path(spell.getId().toString()).build())
                 .entity(SpellDto.of(spell, null)).build();
@@ -98,8 +98,8 @@ public class SpellResource {
 
     @PUT
     @Path("{id}")
-    public SpellDto update(@PathParam("id") UUID id, @Valid SpellInput input) {
-        Spell spell = service.update(id, Rows.changeCount(input.changeCount()), s -> apply(input, s));
+    public SpellDto update(@PathParam("id") UUID id, @Valid SpellRequests.Update input) {
+        Spell spell = service.update(id, input.changeCount(), input::applyTo);
         return SpellDto.of(spell, null);
     }
 
@@ -115,14 +115,5 @@ public class SpellResource {
     @Transactional
     public Map<String, Integer> harder(@QueryParam("category") SpellCategory category) {
         return Map.of("changed", spells.makeHarder(category));
-    }
-
-    private void apply(SpellInput input, Spell s) {
-        s.setName(input.name());
-        s.setIncantation(input.incantation());
-        s.setCategory(input.category());
-        s.setUnforgivable(input.unforgivable());
-        s.setDifficulty(input.difficulty() == null ? 1 : input.difficulty());
-        s.setTaughtInYear(input.taughtInYear() == null ? 1 : input.taughtInYear());
     }
 }

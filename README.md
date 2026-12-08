@@ -50,6 +50,16 @@ comes in a second step) and the demo data is loaded (`demo/DemoData`: 4 houses, 
 
 ## Try it
 
+**Tests:** `postman/jakarta-data-demo.postman_collection.json` tests the repositories through the API: paging and
+sorting, cursor, relations of a page, finders, views, create/update with optimistic locking, the rules, the M:N
+relation WizardSpell, a bulk update, the delete rules (42 requests, 87 assertions). Import it into Postman, or:
+
+```
+npx newman run postman/jakarta-data-demo.postman_collection.json
+```
+
+It runs again and again on the same deployment (new rows get a unique suffix and are deleted at the end).
+
 `requests/hogwarts.http` has the requests (IntelliJ HTTP client, VS Code REST Client). With curl:
 
 ```
@@ -80,7 +90,7 @@ src/main/java/com/aixpertsoft/hogwarts/
                 relations read for many parents (MemberRow, KnownSpellRow, CasterRow)
   service/      behaviour: rules, handlers, delete rules
   rest/         JAX-RS resources
-    dto/        the JSON of the API: XxxDto (out), XxxInput (in)
+    dto/        the JSON of the API: XxxDto (out), XxxRequests.Create / .Update (in)
   demo/         the demo data, loaded at startup
 src/main/resources/META-INF/persistence.xml
 ```

@@ -6,7 +6,7 @@ import com.aixpertsoft.hogwarts.repository.entity.HouseRepository;
 import com.aixpertsoft.hogwarts.repository.entity.WizardRepository;
 import com.aixpertsoft.hogwarts.repository.views.dto.MemberRow;
 import com.aixpertsoft.hogwarts.rest.dto.HouseDto;
-import com.aixpertsoft.hogwarts.rest.dto.HouseInput;
+import com.aixpertsoft.hogwarts.rest.dto.HouseRequests;
 import com.aixpertsoft.hogwarts.service.HouseService;
 import com.aixpertsoft.jakartadata.core.Paging;
 import com.aixpertsoft.jakartadata.core.Rows;
@@ -78,7 +78,7 @@ public class HouseResource {
     }
 
     @POST
-    public Response create(@Valid HouseInput input, @Context UriInfo uri) {
+    public Response create(@Valid HouseRequests.Create input, @Context UriInfo uri) {
         House house = new House();
         input.applyTo(house);
         house = service.create(house);
@@ -88,8 +88,8 @@ public class HouseResource {
 
     @PUT
     @Path("{id}")
-    public HouseDto update(@PathParam("id") UUID id, @Valid HouseInput input) {
-        return HouseDto.of(service.update(id, Rows.changeCount(input.changeCount()), input::applyTo), null);
+    public HouseDto update(@PathParam("id") UUID id, @Valid HouseRequests.Update input) {
+        return HouseDto.of(service.update(id, input.changeCount(), input::applyTo), null);
     }
 
     @DELETE
