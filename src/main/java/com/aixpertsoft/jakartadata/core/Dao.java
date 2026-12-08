@@ -22,8 +22,8 @@ import java.util.function.Consumer;
 
 /**
  * The DAO of an object, home grown, in plain JPA, on the container's (stateful) EntityManager: managed entities, lazy
- * loading, dirty checking, one persistence context per transaction. The queries are JPQL, named on the entities
- * (checked at compile time), or criteria for what is given at run time (the order of a page).
+ * loading, dirty checking, one persistence context per transaction. The queries are JPQL, named in the generated
+ * XxxQueries (checked at compile time), or criteria for what is given at run time (the order of a page).
  *
  * <p>Every write flushes at once, then fires the entity events ({@link EntityEvents}): {@code EntityCreated},
  * {@code EntityUpdated} (with what changed) and {@code EntityDeleted} in the transaction, their listeners' exceptions

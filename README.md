@@ -27,9 +27,9 @@ A reduced Hogwarts: `House`, `Wizard`, `Professor` (a wizard), `Spell`.
 |---|---|
 | **Entities, generation gap** | `entity.base.XxxBase` (`@MappedSuperclass`, what a generator would write) and `entity.Xxx extends XxxBase` (`@Entity`, ours). The standard attributes are in `core.DataObject`, which every `XxxBase` extends: the primary key `objNr` (sequence `<table>_seq`, allocation 50, declared on `XxxBase`), the API key `id` (UUID), the version `changeCount`, `creationDate` and `modificationDate`. Inheritance: `Professor extends Wizard` (one table, discriminator `type`). JSON columns: `Wand` (a record) and `trunk` (free extra fields). |
 | **DAOs** | One DAO per entity on the container's `EntityManager` (stateful: managed entities, lazy loading, dirty checking), in two layers: `dao.base.XxxDaoBase` (generated) and `dao.XxxDao` (ours: the hooks `beforeInsert`/`beforeUpdate`/`beforeDelete`, delete rules). The model-free part is `core.Dao`: `byId`, `find`, `page`, `insert`, `update` (optimistic locking against the client's `changeCount`), `delete`; every write flushes. |
-| **Queries** | JPQL named queries (`@NamedQuery`) on the generated `XxxBase` entities; `select new` for the records. Hibernate's annotation processor checks them at compile time (a mistake fails the build: `-Werror`) and writes their names as constants (`WizardBase_.QUERY_WIZARD_MEMBERS_OF`). Criteria queries for what is given at run time (the order of a page, `byCategory`). Bulk `update` too. Strict JPQL: WildFly's compliance setting is left on. |
+| **Queries** | JPQL named queries (`@NamedQuery`) in a generated `entity.base.XxxQueries` per entity, with their names as constants (`WizardQueries.MEMBERS_OF`: F3 leads to the JPQL); `select new` for the records. JPA reads `@NamedQuery` only on an entity or a mapped superclass, so `XxxQueries` is a `@MappedSuperclass` without attributes between `XxxBase` and `DataObject`. Hibernate's annotation processor checks the queries at compile time (a mistake fails the build: `-Werror`). Criteria queries for what is given at run time (the order of a page, `byCategory`). Bulk `update` too. Strict JPQL: WildFly's compliance setting is left on. |
 | **Paging** | Offset paging (`setFirstResult`/`setMaxResults` and a count query). Sorting from `?sort=name,-yearOfBirth`, checked against a list of allowed fields. |
-| **Views** | Flat records filled by JPQL `select new`: `dao.views.ViewsDao`, the named queries on the base class of the view's first entity (with a count query for a paged view), the records in `dao.views.dto`. |
+| **Views** | Flat records filled by JPQL `select new`: run by the DAO of the view's first entity (`WizardDao.wizardOverview`, `SpellDao.spellBook`, `HouseDao.houseRoster`), their named queries in its `XxxQueries` (with a count query for a paged view), the records in `dao.views.dto`. |
 | **Relations of a page of parents** | `?include=spells` on a page of wizards, `?include=casters` on spells, `?include=members` on houses: one query per relation for the whole page (`where ws.wizard.id in :wizardIds`), grouped by parent in Java. A page of wizards with their spells = 3 statements (count, page, spells), whatever the page size. |
 | **Behaviour** | "Before" handlers and delete rules in the DAOs (restrict → 409; a wizard's links are deleted one by one, so that their listeners run). Validations are **entity listeners** (`rules/`), registered at start-up by `EntityListenerRegistrar`s and fired by the DAOs after each write (`core.events.EntityEvents`): `EntityCreated`/`EntityUpdated` (with the values before, read through the JPA metamodel) in the transaction, a violation → 422 and rollback; `EntityCommitted` after the commit (a JTA synchronization), synchronous or asynchronous (e.g. a log when a wizard is renamed; `GET /api/committed` shows what committed). Stale `changeCount` → 409. Bean Validation on inputs and entities → 400. |
 | **Transactions** | One per request (`@Transactional` resources): one persistence context, so the JSON can navigate lazy relations; `hibernate.default_batch_fetch_size` loads them for a whole page in one query. |
@@ -90,10 +90,10 @@ src/main/java/com/aixpertsoft/jakartadata/core/
                 and what fires them for the DAOs (EntityEvents: in the transaction, after the commit)
 src/main/java/com/aixpertsoft/hogwarts/
   entity/       the entities (ours), enums, the Wand record
-    base/       XxxBase: the columns and the named queries (generated)
+    base/       XxxBase: the columns; XxxQueries: the named queries (generated)
   dao/          XxxDao (ours)
-    base/       XxxDaoBase (generated): the methods of the named queries
-    views/      ViewQueries, ViewsDao (the views)
+    base/       XxxDaoBase (generated): the methods of the named queries, the views
+    views/
       dto/      the records the queries fill: views (WizardOverviewViewRow, SpellBookViewRow, HouseRosterViewRow) and the
                 relations read for many parents (MemberRelationViewRow, KnownSpellRelationViewRow, CasterRelationViewRow)
   rules/        entity listeners: the validations, a log after commit, the committed log

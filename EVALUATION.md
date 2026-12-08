@@ -12,9 +12,11 @@ no SPI. Hibernate stays in the entities' mapping (JSON columns, timestamps) and 
 
 * `core.Dao<T>` on the container's `EntityManager` (stateful), with `XxxDaoBase` (generated) / `XxxDao` (ours).
 * Queries:
-  * JPQL named queries on the generated `XxxBase`; records through `select new`.
+  * JPQL named queries in a generated `XxxQueries` per entity (a `@MappedSuperclass` without attributes: JPA reads
+    `@NamedQuery` only there or on an entity); records through `select new`. The views are methods of their first
+    entity's DAO.
   * The annotation processor checks them at compile time: a mistake is a warning, and `-Werror` makes it fail the
-    build. It also writes their names as constants (`WizardBase_.QUERY_WIZARD_MEMBERS_OF`).
+    build. Their names are constants written next to them (`WizardQueries.MEMBERS_OF`), so F3 leads to the JPQL.
   * Criteria queries for what is given at run time.
 * The services are gone. "Before" handlers and delete rules are DAO hooks, and validations are entity listeners.
 * Entity events, fired by the DAO after each write (it flushes first):
@@ -66,6 +68,10 @@ A first version used Hibernate's own APIs: `@HQL`/`@Find`, `SelectionSpecificati
 * the APIs are incubating, and the SPI can change between versions.
 
 The plain-JPA version replaced it.
+
+Open point (later): ad hoc queries. Every query is a named query in `XxxQueries`, checked at build. A query
+made at run time (built by a user, or written in a customer model) has no place yet: criteria from a description, or
+`em.createQuery` checked when the model is loaded?
 
 Verdict of the spike: the DAOs keep what Jakarta Data brings (compile-checked queries, paging) and add what the stack
 needs and Jakarta Data cannot give: a stateful session, events with the values before, and after-commit listeners.

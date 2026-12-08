@@ -1,8 +1,10 @@
 package com.aixpertsoft.hogwarts.dao.base;
 
+import com.aixpertsoft.hogwarts.dao.views.dto.SpellBookViewRow;
 import com.aixpertsoft.hogwarts.entity.Spell;
 import com.aixpertsoft.hogwarts.entity.SpellCategory;
 import com.aixpertsoft.hogwarts.entity.base.SpellBase_;
+import com.aixpertsoft.hogwarts.entity.base.SpellQueries;
 import com.aixpertsoft.jakartadata.core.Dao;
 import com.aixpertsoft.jakartadata.core.Paging;
 
@@ -10,7 +12,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * GENERATED (generation gap): the spells' DAO, its queries (named on SpellBase). {@link com.aixpertsoft.hogwarts.dao.SpellDao
+ * GENERATED (generation gap): the spells' DAO, its queries (named in SpellQueries). {@link com.aixpertsoft.hogwarts.dao.SpellDao
  * SpellDao} is ours.
  */
 public abstract class SpellDaoBase extends Dao<Spell> {
@@ -21,7 +23,7 @@ public abstract class SpellDaoBase extends Dao<Spell> {
 
     /** The alternate key byIncantation. */
     public Optional<Spell> byIncantation(String incantation) {
-        return em.createNamedQuery(SpellBase_.QUERY_SPELL_BY_INCANTATION, Spell.class)
+        return em.createNamedQuery(SpellQueries.BY_INCANTATION, Spell.class)
                 .setParameter("incantation", incantation)
                 .getResultStream().findFirst();
     }
@@ -33,8 +35,16 @@ public abstract class SpellDaoBase extends Dao<Spell> {
 
     /** A bulk update: one statement, no entity read, so no events. Returns how many rows changed. */
     public int makeHarder(SpellCategory category) {
-        return em.createNamedQuery(SpellBase_.QUERY_SPELL_MAKE_HARDER)
+        return em.createNamedQuery(SpellQueries.MAKE_HARDER)
                 .setParameter("category", category)
                 .executeUpdate();
+    }
+
+    /** The view spellBook; name is a "like" pattern on the name or the incantation. */
+    public Paging.Result<SpellBookViewRow> spellBook(String name, Paging.Request request) {
+        return Paging.page(
+                em.createNamedQuery(SpellQueries.SPELL_BOOK, SpellBookViewRow.class).setParameter("name", name),
+                em.createNamedQuery(SpellQueries.SPELL_BOOK_COUNT, Long.class).setParameter("name", name),
+                request);
     }
 }

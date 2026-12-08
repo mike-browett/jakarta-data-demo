@@ -9,7 +9,7 @@ import jakarta.persistence.Table;
  * A Hogwarts house. Ours (generation gap): created once by the generator, then never touched; the columns are in
  * {@link HouseBase}. Hand-written logic goes here.
  *
- * <p>No collection of members: a house's wizards are read with {@code WizardDao.queries().membersOf(houseIds)}, for
+ * <p>No collection of members: a house's wizards are read with {@code WizardDao.membersOf(houseIds)}, for
  * many houses in one query.
  */
 @Entity
