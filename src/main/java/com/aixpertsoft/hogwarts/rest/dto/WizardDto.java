@@ -4,7 +4,7 @@ import com.aixpertsoft.hogwarts.entity.Professor;
 import com.aixpertsoft.hogwarts.entity.SchoolStatus;
 import com.aixpertsoft.hogwarts.entity.Wand;
 import com.aixpertsoft.hogwarts.entity.Wizard;
-import com.aixpertsoft.hogwarts.entity.dto.KnownSpellRow;
+import com.aixpertsoft.hogwarts.repository.views.dto.KnownSpellRow;
 
 import java.time.Instant;
 import java.time.LocalDate;

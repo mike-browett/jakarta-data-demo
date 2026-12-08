@@ -2,7 +2,7 @@ package com.aixpertsoft.hogwarts.rest.dto;
 
 import com.aixpertsoft.hogwarts.entity.Spell;
 import com.aixpertsoft.hogwarts.entity.SpellCategory;
-import com.aixpertsoft.hogwarts.entity.dto.CasterRow;
+import com.aixpertsoft.hogwarts.repository.views.dto.CasterRow;
 
 import java.time.Instant;
 import java.util.List;

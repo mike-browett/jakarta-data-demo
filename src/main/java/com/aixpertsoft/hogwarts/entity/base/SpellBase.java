@@ -1,7 +1,7 @@
 package com.aixpertsoft.hogwarts.entity.base;
 
-import com.aixpertsoft.jakartadata.core.DataObject;
 import com.aixpertsoft.hogwarts.entity.SpellCategory;
+import com.aixpertsoft.jakartadata.core.DataObject;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.EnumType;

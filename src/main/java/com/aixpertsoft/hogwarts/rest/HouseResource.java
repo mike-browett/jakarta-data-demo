@@ -2,9 +2,9 @@ package com.aixpertsoft.hogwarts.rest;
 
 import com.aixpertsoft.hogwarts.entity.House;
 import com.aixpertsoft.hogwarts.entity.base._HouseBase;
-import com.aixpertsoft.hogwarts.entity.dto.MemberRow;
 import com.aixpertsoft.hogwarts.repository.entity.HouseRepository;
 import com.aixpertsoft.hogwarts.repository.entity.WizardRepository;
+import com.aixpertsoft.hogwarts.repository.views.dto.MemberRow;
 import com.aixpertsoft.hogwarts.rest.dto.HouseDto;
 import com.aixpertsoft.hogwarts.rest.dto.HouseInput;
 import com.aixpertsoft.hogwarts.service.HouseService;

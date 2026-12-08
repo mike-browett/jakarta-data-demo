@@ -92,6 +92,13 @@ Three things to know before going further:
 | REST | yes | JAX-RS, hand-written DTOs. |
 | GraphQL | open | Out of scope here. |
 
+## To decide
+
+* **Query records in the API.** `HouseDto` contains `MemberRow` as it is (`List<MemberRow> members`): the JSON of
+  the API is the shape of the query (`houseId` repeated in every member; a change of the query changes the API). A
+  generator should separate them: `MemberDto` in `rest.dto`, mapped from the row, so that the HTTP contract stays
+  when the query changes. The demo keeps one record for both.
+
 ## Pitfalls met
 
 * A repository method named `page` clashes with the static import `org.hibernate.query.Page.page` in the generated

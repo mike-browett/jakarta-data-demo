@@ -1,7 +1,7 @@
 package com.aixpertsoft.hogwarts.repository.entity.base;
 
 import com.aixpertsoft.hogwarts.entity.Wizard;
-import com.aixpertsoft.hogwarts.entity.dto.MemberRow;
+import com.aixpertsoft.hogwarts.repository.views.dto.MemberRow;
 
 import jakarta.data.Order;
 import jakarta.data.page.CursoredPage;

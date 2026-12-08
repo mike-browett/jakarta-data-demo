@@ -1,9 +1,9 @@
 package com.aixpertsoft.hogwarts.entity.base;
 
-import com.aixpertsoft.jakartadata.core.DataObject;
 import com.aixpertsoft.hogwarts.entity.House;
 import com.aixpertsoft.hogwarts.entity.SchoolStatus;
 import com.aixpertsoft.hogwarts.entity.Wand;
+import com.aixpertsoft.jakartadata.core.DataObject;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.EnumType;

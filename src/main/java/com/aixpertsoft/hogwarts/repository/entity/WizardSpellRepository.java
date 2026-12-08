@@ -3,8 +3,8 @@ package com.aixpertsoft.hogwarts.repository.entity;
 import com.aixpertsoft.hogwarts.entity.Spell;
 import com.aixpertsoft.hogwarts.entity.Wizard;
 import com.aixpertsoft.hogwarts.entity.WizardSpell;
-import com.aixpertsoft.hogwarts.entity.dto.CasterRow;
-import com.aixpertsoft.hogwarts.entity.dto.KnownSpellRow;
+import com.aixpertsoft.hogwarts.repository.views.dto.CasterRow;
+import com.aixpertsoft.hogwarts.repository.views.dto.KnownSpellRow;
 
 import jakarta.data.repository.CrudRepository;
 import jakarta.data.repository.Query;

@@ -72,12 +72,12 @@ src/main/java/com/aixpertsoft/jakartadata/core/
 src/main/java/com/aixpertsoft/hogwarts/
   entity/       the entities (ours), enums, the Wand record
     base/       XxxBase: the columns (generated)
-    dto/        the rows of relations read for many parents (MemberRow, KnownSpellRow, CasterRow)
   repository/
     entity/     XxxRepository (ours)
       base/     XxxRepositoryBase (generated)
     views/      HogwartsViews (the views)
-      dto/      the records of the views (WizardOverview, SpellBookEntry, HouseRoster)
+      dto/      the records the queries fill: views (WizardOverview, SpellBookEntry, HouseRoster) and the
+                relations read for many parents (MemberRow, KnownSpellRow, CasterRow)
   service/      behaviour: rules, handlers, delete rules
   rest/         JAX-RS resources
     dto/        the JSON of the API: XxxDto (out), XxxInput (in)

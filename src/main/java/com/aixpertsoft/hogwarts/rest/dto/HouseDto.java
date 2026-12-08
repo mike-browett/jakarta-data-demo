@@ -1,7 +1,7 @@
 package com.aixpertsoft.hogwarts.rest.dto;
 
 import com.aixpertsoft.hogwarts.entity.House;
-import com.aixpertsoft.hogwarts.entity.dto.MemberRow;
+import com.aixpertsoft.hogwarts.repository.views.dto.MemberRow;
 
 import java.util.List;
 import java.util.UUID;

@@ -1,8 +1,8 @@
 package com.aixpertsoft.hogwarts.entity.base;
 
-import com.aixpertsoft.jakartadata.core.DataObject;
 import com.aixpertsoft.hogwarts.entity.Spell;
 import com.aixpertsoft.hogwarts.entity.Wizard;
+import com.aixpertsoft.jakartadata.core.DataObject;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.FetchType;
