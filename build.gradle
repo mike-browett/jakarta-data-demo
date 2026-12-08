@@ -7,8 +7,8 @@
 // WildFly is found through -PwildflyHome=..., wildflyHome in ~/.gradle/gradle.properties, or WILDFLY_HOME.
 //
 // Everything at run time comes from WildFly (Jakarta EE 11, Hibernate ORM 7.3, Jakarta Data 1.0): the war holds only
-// our classes. The repository implementations (HouseRepository_, ...) are generated at compile time by Hibernate's
-// annotation processor, whose version must be WildFly's Hibernate.
+// our classes. The static metamodel (House_, ...) is generated, and the named queries checked, at compile time by
+// Hibernate's annotation processor, whose version must be WildFly's Hibernate.
 plugins {
     id 'war'
 }
@@ -30,13 +30,15 @@ def hibernateVersion = '7.3.2.Final'   // WildFly 40's (modules/system/layers/ba
 
 dependencies {
     compileOnly 'jakarta.platform:jakarta.jakartaee-api:11.0.0'      // Jakarta Data 1.0, Persistence 3.2, REST 4.0, CDI 4.1
-    compileOnly "org.hibernate.orm:hibernate-core:${hibernateVersion}" // @JdbcTypeCode, timestamps; the generated repositories use StatelessSession
-    annotationProcessor "org.hibernate.orm:hibernate-processor:${hibernateVersion}"   // repositories and the static metamodel (House_, _House)
+    compileOnly "org.hibernate.orm:hibernate-core:${hibernateVersion}" // the mapping only: @JdbcTypeCode (JSON columns), timestamps
+    annotationProcessor "org.hibernate.orm:hibernate-processor:${hibernateVersion}"   // the static metamodel (House_), the named queries checked
 }
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.compilerArgs << '-parameters'
+    // the annotation processor reports an error in a named query (JPQL) as a warning: make it fail the build
+    options.compilerArgs << '-Werror'
 }
 
 tasks.named('war') {

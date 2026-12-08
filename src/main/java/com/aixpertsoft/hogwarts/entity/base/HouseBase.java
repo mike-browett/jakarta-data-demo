@@ -4,6 +4,8 @@ import com.aixpertsoft.jakartadata.core.DataObject;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.MappedSuperclass;
+import jakarta.persistence.NamedQueries;
+import jakarta.persistence.NamedQuery;
 import jakarta.persistence.SequenceGenerator;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -16,6 +18,18 @@ import jakarta.validation.constraints.Size;
  * ({@code id}), unique.
  */
 @MappedSuperclass
+/*
+ * The queries (JPQL, named): checked at compile time by Hibernate's annotation processor, which also writes their
+ * names as constants (HouseBase_.QUERY_...). The DAOs run them.
+ */
+@NamedQueries({
+        @NamedQuery(name = "House.byName",
+                query = "select h from House h where h.name = :name"),
+        @NamedQuery(name = "view.houseRoster",
+                query = "select new com.aixpertsoft.hogwarts.dao.views.dto.HouseRosterViewRow(h.id, h.name, h.founder,"
+                        + " h.animal, count(w)) from House h left join Wizard w on w.house = h group by h.id, h.name,"
+                        + " h.founder, h.animal order by h.name")
+})
 @SequenceGenerator(sequenceName = "house_seq", allocationSize = 50)
 public abstract class HouseBase extends DataObject {
 

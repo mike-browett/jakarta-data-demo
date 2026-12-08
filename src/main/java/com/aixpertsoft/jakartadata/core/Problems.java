@@ -1,19 +1,17 @@
 package com.aixpertsoft.jakartadata.core;
 
-import jakarta.data.exceptions.DataException;
-import jakarta.data.exceptions.EmptyResultException;
-import jakarta.data.exceptions.EntityExistsException;
-import jakarta.data.exceptions.OptimisticLockingFailureException;
+import jakarta.persistence.OptimisticLockException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.ExceptionMapper;
 import jakarta.ws.rs.ext.Provider;
 
+import java.sql.SQLException;
+
 /**
- * The exceptions of the services and of Jakarta Data as HTTP answers. Jakarta Data has its own exceptions:
- * OptimisticLockingFailureException (a stale changeCount), EntityExistsException, EmptyResultException, and
- * DataException for the rest (a unique constraint, for one).
+ * The exceptions of the DAOs, of the entity listeners, of JPA and JDBC as HTTP answers. Ours are looked for in the
+ * causes too: an exception can come wrapped (a rollback at the commit, for one).
  */
 @Provider
 public class Problems implements ExceptionMapper<RuntimeException> {
@@ -26,17 +24,17 @@ public class Problems implements ExceptionMapper<RuntimeException> {
             Response r = w.getResponse();
             return problem(r.getStatus(), "http" + r.getStatus(), e.getMessage());
         }
-        if (e instanceof NotFound) return problem(404, "notFound", e.getMessage());
-        if (e instanceof EmptyResultException) return problem(404, "notFound", e.getMessage());
-        if (e instanceof RuleViolation v) return problem(422, v.code(), e.getMessage());
-        if (e instanceof Conflict c) return problem(409, c.code(), e.getMessage());
-        if (e instanceof OptimisticLockingFailureException) {
+        if (findCause(e, NotFound.class) instanceof NotFound n) return problem(404, "notFound", n.getMessage());
+        if (findCause(e, RuleViolation.class) instanceof RuleViolation v) return problem(422, v.code(), v.getMessage());
+        if (findCause(e, Conflict.class) instanceof Conflict c) return problem(409, c.code(), c.getMessage());
+        if (findCause(e, OptimisticLockException.class) != null) {
             return problem(409, "staleChangeCount", "Changed meanwhile by somebody else: read it again");
         }
-        if (e instanceof EntityExistsException) return problem(409, "exists", e.getMessage());
-        if (e instanceof DataException && hasCause(e, org.hibernate.exception.ConstraintViolationException.class)) {
-            var cause = findCause(e, org.hibernate.exception.ConstraintViolationException.class);
-            return problem(409, "constraint", "Constraint " + cause.getConstraintName() + " violated");
+        // integrity constraints by their SQL state (standard JDBC): 23505 unique, other 23xxx (foreign key, not null, check)
+        if (findCause(e, SQLException.class) instanceof SQLException sql && sql.getSQLState() != null
+                && sql.getSQLState().startsWith("23")) {
+            if (sql.getSQLState().equals("23505")) return problem(409, "exists", "Exists already");
+            return problem(409, "constraint", "Constraint violated");
         }
         LOG.log(System.Logger.Level.ERROR, "Unexpected error", e);
         return problem(500, "error", e.getMessage());
@@ -44,10 +42,6 @@ public class Problems implements ExceptionMapper<RuntimeException> {
 
     private static Response problem(int status, String code, String message) {
         return Response.status(status).type(MediaType.APPLICATION_JSON).entity(new Problem(status, code, message)).build();
-    }
-
-    private static boolean hasCause(Throwable e, Class<? extends Throwable> type) {
-        return findCause(e, type) != null;
     }
 
     private static <T extends Throwable> T findCause(Throwable e, Class<T> type) {

@@ -4,7 +4,74 @@ Status: 2026-12-08, Jakarta Data 1.0.1 with Hibernate 7.3.2 (Hibernate Data Repo
 Each point of the `jpa-dao-demo` data stack: **yes** (Jakarta Data does it), **workaround** (it works, with code of
 ours), **open** (not tried yet), **no**.
 
-## Summary
+## Spike: home-grown DAOs (branch spike-dao)
+
+The question: what if our own DAOs replace the repositories, and keep what Jakarta Data brings? Done on the branch
+`spike-dao`, maybe to be thrown away. It is written in **plain JPA**, as `JpaDao` in `jpa-dao-demo`: no Hibernate API,
+no SPI. Hibernate stays in the entities' mapping (JSON columns, timestamps) and as the annotation processor.
+
+* `core.Dao<T>` on the container's `EntityManager` (stateful), with `XxxDaoBase` (generated) / `XxxDao` (ours).
+* Queries:
+  * JPQL named queries on the generated `XxxBase`; records through `select new`.
+  * The annotation processor checks them at compile time: a mistake is a warning, and `-Werror` makes it fail the
+    build. It also writes their names as constants (`WizardBase_.QUERY_WIZARD_MEMBERS_OF`).
+  * Criteria queries for what is given at run time.
+* The services are gone. "Before" handlers and delete rules are DAO hooks, and validations are entity listeners.
+* Entity events, fired by the DAO after each write (it flushes first):
+  * `EntityCreated`, `EntityUpdated` (with the values before) and `EntityDeleted`, in the transaction;
+  * `EntityCommitted` after the commit (a JTA synchronization), synchronous or asynchronous.
+  * Listeners are registered at start-up by `EntityListenerRegistrar`s.
+
+The REST API is the same. The Postman collection is green: the 42 requests of `main`, one of them changed (see 2
+below), plus 14 requests for the events (54 requests, 104 assertions).
+
+| | Jakarta Data (`main`) | DAO (`spike-dao`) |
+|---|---|---|
+| Session | stateless | stateful, one persistence context per request (`@Transactional` resources) |
+| Lazy loading | no: `join fetch` or a projection | yes. With `default_batch_fetch_size`, a page of 20 wizards with their houses is 3 statements (count, page, houses); professors are 2 |
+| Dirty checking | no | yes, but only a write through the DAO fires events |
+| Compile-checked queries | yes (`@Find`, `@Query`) | yes: JPQL named queries, checked by the processor |
+| Dynamic order, criteria | `Order`, `Sort`, `@Find` parameters | criteria API |
+| Paging | `Page`, `CursoredPage` | `setFirstResult`/`setMaxResults` + a count query; no cursor paging (dropped) |
+| Where the behaviour is | services around the repositories: whoever calls a repository directly skips the rules | DAO hooks and entity listeners: every write through a DAO runs them |
+| Values before an update | kept by hand in the service | a snapshot through the JPA metamodel, taken only if a listener wants it, as `Changes` |
+| After the commit | nothing | `EntityCommitted`, from a JTA synchronization (`TransactionSynchronizationRegistry`), as `jpa-dao-demo` does |
+| Asynchronous | — | `Delivery.ASYNC`: the managed executor (log of a rename, in `EE-ManagedExecutorService-default-Thread-n`) |
+| Lines (without the view records) | repositories + services 501, core 290 | DAOs + rules 557 (with the new rules and the committed log), core 461, events 354 |
+
+What the spike found:
+
+1. **Plain JPA is enough.** Strict JPQL works too: WildFly's compliance setting is on, and
+   `hibernate.jpa.compliance.query=false` is gone. JPQL needs `select`, `select new` with the record's full name, and
+   a count query beside each paged query.
+2. **Bean Validation comes before the listeners.** Hibernate validates the entity when it is written. The listeners
+   run after the DAO's flush. A professor without a subject is a 400 `invalid` (`@NotBlank` on `Professor.subject`),
+   not a 422 `subjectRequired`: the Postman test is changed. A rule that repeats a constraint never fires.
+3. **Listeners run after the flush, not during it.** They may query freely, and they see the row just written:
+   `maxFavourites` simply counts the favourites, this link included.
+4. **Only writes through the DAO fire events.** A setter on a managed entity is written by dirty checking but fires
+   nothing. `DemoData` graduates Cedric with `update`, not a setter. Bulk statements (`makeHarder`) and the database's
+   cascades fire nothing either. The DAO deletes a wizard's links one by one, so that their listeners run.
+5. **The values before come from a snapshot.** The DAO reads the attributes through the JPA metamodel before and after
+   the change, and only if a listener wants them. References are kept as the primary key (`PersistenceUnitUtil`).
+6. **A rule on creation also checks the demo data.** "A new wizard is ENROLLED" refused the graduate Cedric:
+   `DemoData` now creates him, then updates him.
+7. **After commit is best effort.** `EntityCommitted` is kept in memory with the transaction. It is lost if the server
+   stops. A failure is logged, and the change stays committed.
+8. **Errors by SQL state.** A duplicate key is `23505`, standard JDBC. No Hibernate exception classes are used.
+
+A first version used Hibernate's own APIs: `@HQL`/`@Find`, `SelectionSpecification`, and events from an `Integrator`
+(the SPI, through `META-INF/services`). It worked, but:
+* WildFly's injected EntityManager is not a Hibernate `Session`, and those APIs cast it;
+* the APIs are incubating, and the SPI can change between versions.
+
+The plain-JPA version replaced it.
+
+Verdict of the spike: the DAOs keep what Jakarta Data brings (compile-checked queries, paging) and add what the stack
+needs and Jakarta Data cannot give: a stateful session, events with the values before, and after-commit listeners.
+The cost is our own core (`Dao`, paging, the events: about 800 lines), as in `jpa-dao-demo`.
+
+## Summary (Jakarta Data, `main`)
 
 Jakarta Data covers the data access: CRUD, finders, JDQL/HQL queries, projections into records, offset and cursor
 paging, sorting. The implementations are generated at compile time (readable Java, errors in the build, not at

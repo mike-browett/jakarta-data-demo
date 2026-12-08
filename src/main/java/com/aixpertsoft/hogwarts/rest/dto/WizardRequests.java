@@ -24,7 +24,7 @@ public final class WizardRequests {
 
     /**
      * The attributes of a wizard a client may set. The mapping to the entity is in the resource: the house is read
-     * through a repository.
+     * through its DAO.
      */
     public interface Fields {
         String type();

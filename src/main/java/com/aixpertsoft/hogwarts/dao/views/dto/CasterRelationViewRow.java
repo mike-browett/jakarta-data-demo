@@ -1,4 +1,4 @@
-package com.aixpertsoft.hogwarts.repository.views.dto;
+package com.aixpertsoft.hogwarts.dao.views.dto;
 
 import java.time.LocalDate;
 import java.util.UUID;

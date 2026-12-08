@@ -6,6 +6,12 @@ views, REST. One war, deployed to WildFly 40.
 
 The verdict, point by point against our specifications: [EVALUATION.md](EVALUATION.md).
 
+> **Branch `spike-dao`** (a spike, may be thrown away): the Jakarta Data repositories are replaced by home-grown
+> DAOs in plain JPA, on the container's stateful `EntityManager`: JPQL named queries (checked at compile time),
+> criteria for what is given at run time, and entity events (`EntityCreated`/`Updated`/`Deleted`/`Committed`)
+> fired by the DAOs. No Hibernate API, no SPI. Same REST API.
+> The findings: [EVALUATION.md, "Spike: home-grown DAOs"](EVALUATION.md#spike-home-grown-daos-branch-spike-dao).
+
 ## The model
 
 A reduced Hogwarts: `House`, `Wizard`, `Professor` (a wizard), `Spell`.
@@ -20,12 +26,13 @@ A reduced Hogwarts: `House`, `Wizard`, `Professor` (a wizard), `Spell`.
 | | |
 |---|---|
 | **Entities, generation gap** | `entity.base.XxxBase` (`@MappedSuperclass`, what a generator would write) and `entity.Xxx extends XxxBase` (`@Entity`, ours). The standard attributes are in `core.DataObject`, which every `XxxBase` extends: the primary key `objNr` (sequence `<table>_seq`, allocation 50, declared on `XxxBase`), the API key `id` (UUID), the version `changeCount`, `creationDate` and `modificationDate`. Inheritance: `Professor extends Wizard` (one table, discriminator `type`). JSON columns: `Wand` (a record) and `trunk` (free extra fields). |
-| **Repositories** | One `CrudRepository` per entity, also in two layers: `XxxRepositoryBase` (generated) and `@Repository XxxRepository extends XxxRepositoryBase` (ours, for hand-written queries). Hibernate writes the implementations at compile time (`build/generated/sources/annotationProcessor/.../XxxRepository_.java`): look at them. |
-| **Queries** | `@Find` (by parameter names), `@Query` (JDQL/HQL), `@OrderBy`, `Order`/`Sort` at run time, `@Delete`, bulk `update`. |
-| **Paging** | Offset paging (`Page`, with or without the total) and cursor paging (`CursoredPage`, `/api/wizards/cursor`). Sorting from `?sort=name,-yearOfBirth`, checked against a list of allowed fields. |
-| **Views** | Flat records filled by `@Query` (`select new` is implicit): `repository.views.HogwartsViews` (a repository without an entity), its records in `repository.views.dto`. |
+| **DAOs** | One DAO per entity on the container's `EntityManager` (stateful: managed entities, lazy loading, dirty checking), in two layers: `dao.base.XxxDaoBase` (generated) and `dao.XxxDao` (ours: the hooks `beforeInsert`/`beforeUpdate`/`beforeDelete`, delete rules). The model-free part is `core.Dao`: `byId`, `find`, `page`, `insert`, `update` (optimistic locking against the client's `changeCount`), `delete`; every write flushes. |
+| **Queries** | JPQL named queries (`@NamedQuery`) on the generated `XxxBase` entities; `select new` for the records. Hibernate's annotation processor checks them at compile time (a mistake fails the build: `-Werror`) and writes their names as constants (`WizardBase_.QUERY_WIZARD_MEMBERS_OF`). Criteria queries for what is given at run time (the order of a page, `byCategory`). Bulk `update` too. Strict JPQL: WildFly's compliance setting is left on. |
+| **Paging** | Offset paging (`setFirstResult`/`setMaxResults` and a count query). Sorting from `?sort=name,-yearOfBirth`, checked against a list of allowed fields. |
+| **Views** | Flat records filled by JPQL `select new`: `dao.views.ViewsDao`, the named queries on the base class of the view's first entity (with a count query for a paged view), the records in `dao.views.dto`. |
 | **Relations of a page of parents** | `?include=spells` on a page of wizards, `?include=casters` on spells, `?include=members` on houses: one query per relation for the whole page (`where ws.wizard.id in :wizardIds`), grouped by parent in Java. A page of wizards with their spells = 3 statements (count, page, spells), whatever the page size. |
-| **Behaviour** | Handlers, validations and delete rules in `@Transactional` services (`service/`): rule violations → 422, delete restrictions → 409, stale `changeCount` → 409. Bean Validation on inputs and entities → 400. |
+| **Behaviour** | "Before" handlers and delete rules in the DAOs (restrict → 409; a wizard's links are deleted one by one, so that their listeners run). Validations are **entity listeners** (`rules/`), registered at start-up by `EntityListenerRegistrar`s and fired by the DAOs after each write (`core.events.EntityEvents`): `EntityCreated`/`EntityUpdated` (with the values before, read through the JPA metamodel) in the transaction, a violation → 422 and rollback; `EntityCommitted` after the commit (a JTA synchronization), synchronous or asynchronous (e.g. a log when a wizard is renamed; `GET /api/committed` shows what committed). Stale `changeCount` → 409. Bean Validation on inputs and entities → 400. |
+| **Transactions** | One per request (`@Transactional` resources): one persistence context, so the JSON can navigate lazy relations; `hibernate.default_batch_fetch_size` loads them for a whole page in one query. |
 | **REST** | JAX-RS under `/api`. `GET /api` lists the endpoints. |
 
 ## Prerequisites
@@ -33,8 +40,8 @@ A reduced Hogwarts: `House`, `Wizard`, `Professor` (a wizard), `Spell`.
 * Java 21, WildFly 40 (the one of `jpa-dao-demo` will do: `jpa-dao-demo/wildfly-40.0.0.Final`).
 * PostgreSQL and the datasource `java:jboss/datasources/DatastackDS` (set up by `jpa-dao-demo/wildfly/setup.sh`).
   The application uses its own schema, `jdata`, created on deployment.
-* WildFly's `jakarta-data` subsystem (`urn:wildfly:jakarta-data:community:1.0`). WildFly 40's `standalone.xml` has it,
-  at *community* stability, the default level of WildFly (not of JBoss EAP).
+* (On `main` only: WildFly's `jakarta-data` subsystem, `urn:wildfly:jakarta-data:community:1.0`. This branch does
+  not use Jakarta Data.)
 
 ## Build and deploy
 
@@ -50,9 +57,9 @@ comes in a second step) and the demo data is loaded (`demo/DemoData`: 4 houses, 
 
 ## Try it
 
-**Tests:** `postman/jakarta-data-demo.postman_collection.json` tests the repositories through the API: paging and
-sorting, cursor, relations of a page, finders, views, create/update with optimistic locking, the rules, the M:N
-relation WizardSpell, a bulk update, the delete rules (42 requests, 87 assertions). Import it into Postman, or:
+**Tests:** `postman/jakarta-data-demo.postman_collection.json` tests the DAOs through the API: paging and
+sorting, relations of a page, finders, views, create/update with optimistic locking, the rules, the M:N
+relation WizardSpell, a bulk update, the delete rules, the entity events (54 requests, 104 assertions). Import it into Postman, or:
 
 ```
 npx newman run postman/jakarta-data-demo.postman_collection.json
@@ -66,7 +73,6 @@ It runs again and again on the same deployment (new rows get a unique suffix and
 A=http://localhost:8080/jakarta-data-demo/api
 curl "$A"                                                     # the endpoints
 curl "$A/wizards?size=5&sort=-yearOfBirth&include=spells"      # a page with its relations
-curl "$A/wizards/cursor?size=3"                               # cursor paging: then ?after=<next>
 curl "$A/views/wizard-overview?name=%25potter%25"
 curl "$A/views/house-roster"
 ```
@@ -77,18 +83,20 @@ Errors come as `{"status":409,"code":"staleChangeCount","message":"..."}`.
 
 ```
 src/main/java/com/aixpertsoft/jakartadata/core/
-                the standard attributes of an object (DataObject), paging and sorting (Paging), relations of a page (Rows), errors (RuleViolation, Conflict,
-                NotFound) and their mapping to HTTP (Problem, Problems, Violations): no model in it
+                the standard attributes of an object (DataObject), the DAO (Dao), paging and sorting (Paging),
+                relations of a page (Rows), errors (RuleViolation, Conflict, NotFound) and their mapping to HTTP (Problem,
+                Problems, Violations): no model in it
+  events/       entity events: EntityCreated/Updated/Deleted/Committed, the registry (EntityListeners), the registrars,
+                and what fires them for the DAOs (EntityEvents: in the transaction, after the commit)
 src/main/java/com/aixpertsoft/hogwarts/
   entity/       the entities (ours), enums, the Wand record
-    base/       XxxBase: the columns (generated)
-  repository/
-    entity/     XxxRepository (ours)
-      base/     XxxRepositoryBase (generated)
-    views/      HogwartsViews (the views)
+    base/       XxxBase: the columns and the named queries (generated)
+  dao/          XxxDao (ours)
+    base/       XxxDaoBase (generated): the methods of the named queries
+    views/      ViewQueries, ViewsDao (the views)
       dto/      the records the queries fill: views (WizardOverviewViewRow, SpellBookViewRow, HouseRosterViewRow) and the
                 relations read for many parents (MemberRelationViewRow, KnownSpellRelationViewRow, CasterRelationViewRow)
-  service/      behaviour: rules, handlers, delete rules
+  rules/        entity listeners: the validations, a log after commit, the committed log
   rest/         JAX-RS resources
     dto/        the JSON of the API: XxxDTO (out), XxxRequests.Create / .Update (in)
   demo/         the demo data, loaded at startup

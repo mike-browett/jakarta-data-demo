@@ -8,10 +8,10 @@ import com.aixpertsoft.hogwarts.entity.SpellCategory;
 import com.aixpertsoft.hogwarts.entity.Wand;
 import com.aixpertsoft.hogwarts.entity.Wizard;
 import com.aixpertsoft.hogwarts.entity.WizardSpell;
-import com.aixpertsoft.hogwarts.repository.entity.HouseRepository;
-import com.aixpertsoft.hogwarts.repository.entity.SpellRepository;
-import com.aixpertsoft.hogwarts.repository.entity.WizardRepository;
-import com.aixpertsoft.hogwarts.repository.entity.WizardSpellRepository;
+import com.aixpertsoft.hogwarts.dao.HouseDao;
+import com.aixpertsoft.hogwarts.dao.SpellDao;
+import com.aixpertsoft.hogwarts.dao.WizardDao;
+import com.aixpertsoft.hogwarts.dao.WizardSpellDao;
 
 import jakarta.enterprise.context.Dependent;
 import jakarta.enterprise.context.control.ActivateRequestContext;
@@ -29,8 +29,8 @@ import java.util.Map;
 
 /**
  * The demo data, written at every start into the schema Hibernate has just created (drop-and-create): 4 houses,
- * professors, students (with 120 more, for paging), spells, who knows which spell. Written with the
- * repositories' insertAll. @Dependent: the repositories (and their StatelessSessions) live only for this call.
+ * professors, students (with 120 more, for paging), spells, who knows which spell. Written with the DAOs'
+ * insertAll: the entity listeners run (the rules check the demo data too).
  */
 @Dependent
 public class DemoData {
@@ -38,16 +38,16 @@ public class DemoData {
     private static final System.Logger LOG = System.getLogger(DemoData.class.getName());
 
     @Inject
-    HouseRepository houses;
+    HouseDao houses;
 
     @Inject
-    WizardRepository wizards;
+    WizardDao wizards;
 
     @Inject
-    SpellRepository spells;
+    SpellDao spells;
 
     @Inject
-    WizardSpellRepository wizardSpells;
+    WizardSpellDao wizardSpells;
 
     @Transactional
     @ActivateRequestContext
@@ -77,13 +77,16 @@ public class DemoData {
                 student("Luna Lovegood", 1981, house.get("Ravenclaw"), "HARE", null),
                 student("Cedric Diggory", 1977, house.get("Hufflepuff"), null, null)));
         people.get(4).setTrunk(Map.of("invisibilityCloak", true, "marauderMap", true));
-        people.get(9).setSchoolStatus(SchoolStatus.GRADUATED);
         List<House> all = List.copyOf(house.values());
         for (int i = 1; i <= 120; i++) {   // enough rows for paging
             people.add(student("Student %03d".formatted(i), 1980 + i % 10, all.get(i % 4), null, null));
         }
         Map<String, Wizard> wizard = new LinkedHashMap<>();
         for (Wizard w : wizards.insertAll(people)) wizard.put(w.getName(), w);
+        // a new wizard is ENROLLED (rule schoolStatusFlow): Cedric graduates afterwards, by an update of the DAO (the
+        // listeners of EntityUpdated see ENROLLED -> GRADUATED)
+        Wizard cedric = wizard.get("Cedric Diggory");
+        wizards.update(cedric.getId(), cedric.getChangeCount(), w -> w.setSchoolStatus(SchoolStatus.GRADUATED));
 
         Map<String, Spell> spell = new LinkedHashMap<>();
         for (Spell s : spells.insertAll(List.of(

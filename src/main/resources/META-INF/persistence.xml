@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  The one persistence unit: the Jakarta Data repositories use it without naming it (@Repository's dataStore).
+  The one persistence unit, used by the DAOs through the container's EntityManager (JTA, transaction scoped).
   Data source: WildFly's DatastackDS (wildfly/setup.sh of jpa-dao-demo creates it), tables in the schema "jdata".
   The schema is created at every deployment (drop-and-create) and filled by demo/DemoData: Liquibase comes later.
+  The queries are JPQL (WildFly asks Hibernate for strict JPQL compliance): named queries on the entities.
 -->
 <persistence xmlns="https://jakarta.ee/xml/ns/persistence" version="3.2">
     <persistence-unit name="hogwarts" transaction-type="JTA">
@@ -12,8 +13,8 @@
             <property name="jakarta.persistence.create-database-schemas" value="true"/>
             <property name="hibernate.default_schema" value="jdata"/>
             <property name="hibernate.jdbc.batch_size" value="50"/>
-            <!-- WildFly asks Hibernate for strict JPQL compliance; JDQL (Jakarta Data) leaves out "select": "from Wizard w ..." -->
-            <property name="hibernate.jpa.compliance.query" value="false"/>
+            <!-- lazy references and collections of many entities are loaded together: one query for a page, not one per row -->
+            <property name="hibernate.default_batch_fetch_size" value="50"/>
         </properties>
     </persistence-unit>
 </persistence>

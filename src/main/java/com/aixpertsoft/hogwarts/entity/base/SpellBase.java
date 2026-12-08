@@ -7,6 +7,8 @@ import jakarta.persistence.Column;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.MappedSuperclass;
+import jakarta.persistence.NamedQueries;
+import jakarta.persistence.NamedQuery;
 import jakarta.persistence.SequenceGenerator;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -16,6 +18,24 @@ import jakarta.validation.constraints.Size;
 
 /** GENERATED (generation gap): the columns of a spell; {@link com.aixpertsoft.hogwarts.entity.Spell Spell} is the entity. */
 @MappedSuperclass
+/*
+ * The queries (JPQL, named): checked at compile time by Hibernate's annotation processor, which also writes their
+ * names as constants (SpellBase_.QUERY_...). The DAOs run them.
+ */
+@NamedQueries({
+        @NamedQuery(name = "Spell.byIncantation",
+                query = "select s from Spell s where s.incantation = :incantation"),
+        @NamedQuery(name = "Spell.makeHarder",
+                query = "update Spell s set s.difficulty = s.difficulty + 1 where s.category = :category and"
+                        + " s.difficulty < 5"),
+        @NamedQuery(name = "view.spellBook",
+                query = "select new com.aixpertsoft.hogwarts.dao.views.dto.SpellBookViewRow(s.id, s.name, s.incantation,"
+                        + " s.category, s.unforgivable, s.difficulty) from Spell s where lower(s.name) like lower(:name)"
+                        + " or lower(s.incantation) like lower(:name) order by s.name, s.id"),
+        @NamedQuery(name = "view.spellBook.count",
+                query = "select count(s) from Spell s where lower(s.name) like lower(:name) or lower(s.incantation) like"
+                        + " lower(:name)")
+})
 @SequenceGenerator(sequenceName = "spell_seq", allocationSize = 50)
 public abstract class SpellBase extends DataObject {
 

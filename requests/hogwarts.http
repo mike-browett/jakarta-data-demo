@@ -14,9 +14,6 @@ GET {{api}}
 ### A page of wizards, sorted, with their spells: 3 SQL statements (count, page, spells)
 GET {{api}}/wizards?page=1&size=20&sort=-yearOfBirth,name&include=spells
 
-### Cursor paging (keyset): give "next" of the answer as ?after=
-GET {{api}}/wizards/cursor?size=3
-
 ### Sorting by a field that is not allowed: 400
 GET {{api}}/wizards?sort=wand
 
@@ -117,3 +114,6 @@ DELETE {{api}}/spells/{{spell}}
 
 ### A wizard: its spell links go first, then the wizard
 DELETE {{api}}/wizards/{{wizard}}
+
+### What committed (listeners of EntityCommitted), newest first
+GET {{api}}/committed?object=Wizard

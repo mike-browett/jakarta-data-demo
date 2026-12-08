@@ -4,24 +4,21 @@ import com.aixpertsoft.hogwarts.entity.House;
 import com.aixpertsoft.hogwarts.entity.Professor;
 import com.aixpertsoft.hogwarts.entity.SchoolStatus;
 import com.aixpertsoft.hogwarts.entity.Wizard;
-import com.aixpertsoft.hogwarts.entity.base._WizardBase;
-import com.aixpertsoft.hogwarts.repository.entity.HouseRepository;
-import com.aixpertsoft.hogwarts.repository.entity.WizardRepository;
-import com.aixpertsoft.hogwarts.repository.entity.WizardSpellRepository;
-import com.aixpertsoft.hogwarts.repository.views.dto.KnownSpellRelationViewRow;
+import com.aixpertsoft.hogwarts.entity.base.WizardBase_;
+import com.aixpertsoft.hogwarts.dao.HouseDao;
+import com.aixpertsoft.hogwarts.dao.SpellDao;
+import com.aixpertsoft.hogwarts.dao.WizardDao;
+import com.aixpertsoft.hogwarts.dao.WizardSpellDao;
+import com.aixpertsoft.hogwarts.dao.views.dto.KnownSpellRelationViewRow;
 import com.aixpertsoft.hogwarts.rest.dto.WizardDTO;
 import com.aixpertsoft.hogwarts.rest.dto.WizardRequests;
 import com.aixpertsoft.hogwarts.rest.dto.WizardSpellRequests;
-import com.aixpertsoft.hogwarts.service.WizardService;
 import com.aixpertsoft.jakartadata.core.Paging;
 import com.aixpertsoft.jakartadata.core.Rows;
 import com.aixpertsoft.jakartadata.core.RuleViolation;
 
-import jakarta.data.Order;
-import jakarta.data.page.CursoredPage;
-import jakarta.data.page.Page;
-import jakarta.data.page.PageRequest;
 import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.Consumes;
@@ -38,8 +35,6 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
 
-import java.nio.charset.StandardCharsets;
-import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -47,66 +42,47 @@ import java.util.UUID;
 
 /**
  * /api/wizards: wizards and professors. A page of wizards with their spells costs three queries (count, page,
- * spells), whatever the page size (?include=spells); /cursor pages by a cursor (the sort key of the last row) instead of a number.
+ * spells), whatever the page size (?include=spells).
  */
 @Path("wizards")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
+@Transactional
 public class WizardResource {
 
     private static final Set<String> SORTABLE = Set.of("name", "yearOfBirth", "enrolledOn", "schoolStatus", "type");
 
     @Inject
-    WizardRepository wizards;
+    WizardDao wizards;
 
     @Inject
-    HouseRepository houses;
+    HouseDao houses;
 
     @Inject
-    WizardSpellRepository wizardSpells;
+    SpellDao spells;
 
     @Inject
-    WizardService service;
+    WizardSpellDao wizardSpells;
 
     @GET
     public Paging.PageDTO<WizardDTO> list(@QueryParam("page") Long page, @QueryParam("size") Integer size,
                                           @QueryParam("sort") String sort, @QueryParam("include") String include) {
-        Page<Wizard> result = wizards.paged(Paging.request(page, size), Paging.order(sort, SORTABLE, _WizardBase.name.asc()));
-        return Paging.dto(result, withRelations(result.content(), include));
-    }
-
-    /**
-     * Cursor pagination: ?after=&lt;next of the previous page&gt;. The order is fixed (name, then the primary key), the
-     * cursor is its key on the last row.
-     */
-    @GET
-    @Path("cursor")
-    public CursorPageDTO<WizardDTO> cursor(@QueryParam("size") Integer size, @QueryParam("after") String after,
-                                           @QueryParam("include") String include) {
-        PageRequest request = Paging.request(1L, size).withoutTotal();
-        if (after != null && !after.isBlank()) request = request.afterCursor(decode(after));
-        Order<Wizard> order = Order.by(_WizardBase.name.asc(), _WizardBase.objNr.asc());
-        CursoredPage<Wizard> result = wizards.cursored(request, order);
-        List<Wizard> content = result.content();
-        var map = withRelations(content, include);
-        String next = result.hasNext() && !content.isEmpty() ? encode(result.cursor(content.size() - 1)) : null;
-        return new CursorPageDTO<>(content.stream().map(map).toList(), next);
-    }
-
-    public record CursorPageDTO<T>(List<T> items, String next) {
+        Paging.Result<Wizard> result = wizards.page(Paging.request(page, size),
+                Paging.order(sort, SORTABLE, Paging.Sort.asc(WizardBase_.name)));
+        return Paging.dto(result, withRelations(result.items(), include));
     }
 
     @GET
     @Path("{id}")
     public WizardDTO get(@PathParam("id") UUID id) {
-        return WizardDTO.of(service.find(id), wizardSpells.knownBy(List.of(id)));
+        return WizardDTO.of(wizards.find(id), wizardSpells.knownBy(List.of(id)));
     }
 
     @POST
     public Response create(@Valid WizardRequests.Create input, @Context UriInfo uri) {
         Wizard wizard = input.professor() ? new Professor() : new Wizard();
         apply(input, wizard);
-        wizard = service.create(wizard);
+        wizard = wizards.insert(wizard);
         return Response.created(uri.getAbsolutePathBuilder().path(wizard.getId().toString()).build())
                 .entity(WizardDTO.of(wizard, null)).build();
     }
@@ -114,27 +90,27 @@ public class WizardResource {
     @PUT
     @Path("{id}")
     public WizardDTO update(@PathParam("id") UUID id, @Valid WizardRequests.Update input) {
-        return WizardDTO.of(service.update(id, input.changeCount(), w -> apply(input, w)), null);
+        return WizardDTO.of(wizards.update(id, input.changeCount(), w -> apply(input, w)), null);
     }
 
     @DELETE
     @Path("{id}")
     public void delete(@PathParam("id") UUID id) {
-        service.delete(id);
+        wizards.delete(id);
     }
 
     /** The relation WizardSpell: learn a spell (or change its level), forget it. */
     @POST
     @Path("{id}/spells")
     public List<KnownSpellRelationViewRow> learn(@PathParam("id") UUID id, @Valid WizardSpellRequests.Learn input) {
-        service.learn(id, input.spell(), input.level(), input.favourite(), input.acquiredOn());
+        wizardSpells.learn(wizards.find(id), spells.find(input.spell()), input.level(), input.favourite(), input.acquiredOn());
         return wizardSpells.knownBy(List.of(id));
     }
 
     @DELETE
     @Path("{id}/spells/{spell}")
     public void forget(@PathParam("id") UUID id, @PathParam("spell") UUID spell) {
-        service.forget(id, spell);
+        wizardSpells.forget(wizards.find(id), spells.find(spell));
     }
 
     /** Maps a page of wizards, with the relations asked for: one query per relation for the whole page. */
@@ -162,21 +138,5 @@ public class WizardResource {
 
     private House house(UUID id) {
         return houses.byId(id).orElseThrow(() -> new RuleViolation("unknownHouse", "No house " + id));
-    }
-
-    /** The cursor of a row (its name and primary key) as an opaque string. */
-    private static String encode(PageRequest.Cursor cursor) {
-        String name = Base64.getUrlEncoder().withoutPadding().encodeToString(((String) cursor.get(0)).getBytes(StandardCharsets.UTF_8));
-        return name + "." + cursor.get(1);
-    }
-
-    private static PageRequest.Cursor decode(String after) {
-        int dot = after.lastIndexOf('.');
-        try {
-            String name = new String(Base64.getUrlDecoder().decode(after.substring(0, dot)), StandardCharsets.UTF_8);
-            return PageRequest.Cursor.forKey(name, Long.parseLong(after.substring(dot + 1)));
-        } catch (RuntimeException e) {
-            throw new BadRequestException("Not a cursor: " + after);
-        }
     }
 }
