@@ -1,0 +1,9 @@
+package com.aixpertsoft.hogwarts.view;
+
+import com.aixpertsoft.hogwarts.entity.SpellCategory;
+
+import java.util.UUID;
+
+/** A spell a wizard knows, with the wizard's id: the relation WizardSpell read for many wizards at once. */
+public record KnownSpellRow(UUID wizardId, UUID spellId, String spell, SpellCategory category, int level, boolean favourite) {
+}

@@ -1,0 +1,126 @@
+### jakarta-data-demo: the requests of the demo (IntelliJ HTTP client, VS Code REST Client).
+### Ids are UUIDs created at every deployment: copy them from the answers into the variables below.
+
+@api = http://localhost:8080/jakarta-data-demo/api
+@wizard = <a wizard id>
+@house = <a house id, e.g. Gryffindor's>
+@spell = <a spell id>
+@owl = <an owl id>
+
+### The endpoints
+GET {{api}}
+
+### ---------- Paging, sorting, relations of a page ----------
+
+### A page of wizards, sorted, with their owls and spells: 4 SQL statements (count, page, owls, spells)
+GET {{api}}/wizards?page=1&size=20&sort=-yearOfBirth,name&include=owls,spells
+
+### Cursor paging (keyset): give "next" of the answer as ?after=
+GET {{api}}/wizards/cursor?size=3
+
+### Sorting by a field that is not allowed: 400
+GET {{api}}/wizards?sort=wand
+
+### Houses with their members (one query for the members of all houses of the page)
+GET {{api}}/houses?sort=name&include=members
+
+### Spells with the wizards who know them
+GET {{api}}/spells?include=casters&sort=-difficulty
+
+### The owls of several wizards in one request
+GET {{api}}/owls/owned-by?owner={{wizard}}&owner={{wizard}}
+
+### ---------- Finders ----------
+
+### One wizard, with owls and spells
+GET {{api}}/wizards/{{wizard}}
+
+### @Find with a static @OrderBy, on a subclass repository
+GET {{api}}/professors?subject=Potions
+
+### @Find with an Order at run time
+GET {{api}}/spells/category/CHARM?sort=-difficulty
+
+### Alternate key
+GET {{api}}/spells/by/incantation/Lumos
+
+### ---------- Views (flat records from @Query) ----------
+
+GET {{api}}/views/wizard-overview?name=%25potter%25&size=10
+
+###
+GET {{api}}/views/spell-book?name=%25us
+
+###
+GET {{api}}/views/house-roster
+
+### ---------- Writing ----------
+
+### Create a wizard (tidyNames trims the name; wand and trunk are JSON columns)
+POST {{api}}/wizards
+Content-Type: application/json
+
+{
+  "name": "  Neville   Longbottom ",
+  "yearOfBirth": 1980,
+  "enrolledOn": "1991-09-01",
+  "house": "{{house}}",
+  "wand": { "wood": "Cherry", "core": "Unicorn hair", "lengthInches": 13 },
+  "trunk": { "toad": "Trevor" }
+}
+
+### Update: changeCount is required; a stale one gives 409 staleChangeCount
+PUT {{api}}/wizards/{{wizard}}
+Content-Type: application/json
+
+{ "name": "Neville Longbottom", "yearOfBirth": 1980, "enrolledOn": "1991-09-01", "house": "{{house}}", "patronus": "NONE", "changeCount": 0 }
+
+### Rule: enrolledNotInFuture (422)
+POST {{api}}/wizards
+Content-Type: application/json
+
+{ "name": "Future", "house": "{{house}}", "enrolledOn": "2099-01-01" }
+
+### Rule: subjectRequired for a professor (422)
+POST {{api}}/wizards
+Content-Type: application/json
+
+{ "type": "PROFESSOR", "name": "Gilderoy Lockhart", "house": "{{house}}" }
+
+### Bean Validation (400 invalid)
+POST {{api}}/wizards
+Content-Type: application/json
+
+{ "name": "", "yearOfBirth": 5 }
+
+### Learn a spell (the relation WizardSpell with its attributes; again = change the level)
+POST {{api}}/wizards/{{wizard}}/spells
+Content-Type: application/json
+
+{ "spell": "{{spell}}", "level": 2, "favourite": false }
+
+### Forget it
+DELETE {{api}}/wizards/{{wizard}}/spells/{{spell}}
+
+### An owl (adoptedOn and lastSeen default to today and now). A third owl for one owner: 422 ownerOwlLimit
+POST {{api}}/owls
+Content-Type: application/json
+
+{ "name": "Hoot", "breed": "BARN", "owner": "{{wizard}}" }
+
+### A bulk update (@Query "update ...")
+POST {{api}}/owls/{{owl}}/delivered
+
+### Bulk update of a category
+POST {{api}}/spells/harder?category=CHARM
+
+### ---------- Deleting ----------
+
+### A house with members: 409 houseHasMembers (restrict)
+DELETE {{api}}/houses/{{house}}
+
+### A spell somebody knows: 409 spellIsKnown (restrict)
+DELETE {{api}}/spells/{{spell}}
+
+### A wizard: forgets the spells, releases the owls, clears "invented by", then deletes
+DELETE {{api}}/wizards/{{wizard}}

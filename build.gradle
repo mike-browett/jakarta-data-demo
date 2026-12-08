@@ -1,0 +1,65 @@
+// jakarta-data-demo: the Hogwarts entities and views with Jakarta Data, a war for WildFly 40.
+//
+//   ./gradlew war        build/libs/jakarta-data-demo.war
+//   ./gradlew deploy     builds the war and copies it into WildFly's standalone/deployments (WildFly redeploys it)
+//   ./gradlew undeploy   removes it
+//
+// WildFly is found through -PwildflyHome=..., wildflyHome in ~/.gradle/gradle.properties, or WILDFLY_HOME.
+//
+// Everything at run time comes from WildFly (Jakarta EE 11, Hibernate ORM 7.3, Jakarta Data 1.0): the war holds only
+// our classes. The repository implementations (HouseRepository_, ...) are generated at compile time by Hibernate's
+// annotation processor, whose version must be WildFly's Hibernate.
+plugins {
+    id 'war'
+}
+
+group = 'com.aixpertsoft'
+version = '0.1.0'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+def hibernateVersion = '7.3.2.Final'   // WildFly 40's (modules/system/layers/base/org/hibernate/main)
+
+dependencies {
+    compileOnly 'jakarta.platform:jakarta.jakartaee-api:11.0.0'      // Jakarta Data 1.0, Persistence 3.2, REST 4.0, CDI 4.1
+    compileOnly "org.hibernate.orm:hibernate-core:${hibernateVersion}" // @JdbcTypeCode, timestamps; the generated repositories use StatelessSession
+    annotationProcessor "org.hibernate.orm:hibernate-processor:${hibernateVersion}"   // repositories and the static metamodel (House_, _House)
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs << '-parameters'
+}
+
+tasks.named('war') {
+    archiveFileName = 'jakarta-data-demo.war'
+}
+
+// ---- deploy into a running (or stopped) WildFly: the deployment scanner picks the war up ----
+def wildflyHome = providers.gradleProperty('wildflyHome').orElse(providers.environmentVariable('WILDFLY_HOME'))
+def deployments = wildflyHome.map { new File(it, 'standalone/deployments') }
+
+tasks.register('deploy', Copy) {
+    group = 'wildfly'
+    description = 'Builds the war and copies it into WildFly (standalone/deployments)'
+    from tasks.named('war')
+    into deployments
+    doFirst {
+        if (!wildflyHome.isPresent()) throw new GradleException('Set -PwildflyHome=..., wildflyHome in ~/.gradle/gradle.properties or WILDFLY_HOME')
+    }
+    doLast { logger.lifecycle("Deployed jakarta-data-demo.war to ${deployments.get()}: http://localhost:8080/jakarta-data-demo/api") }
+}
+
+tasks.register('undeploy', Delete) {
+    group = 'wildfly'
+    description = 'Removes the war from WildFly'
+    delete deployments.map { new File(it, 'jakarta-data-demo.war') }
+}

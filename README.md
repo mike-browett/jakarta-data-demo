@@ -1,0 +1,68 @@
+# jakarta-data-demo
+
+An investigation: can **Jakarta Data** (1.0, Hibernate Data Repositories) carry the AixBOMS data stack, in place of
+our own DAOs? The Hogwarts model of `jpa-dao-demo`, written by hand (no generator, no jspark): entities, repositories,
+views, REST. One war, deployed to WildFly 40.
+
+The verdict, point by point against our specifications: [EVALUATION.md](EVALUATION.md).
+
+## What it shows
+
+| | |
+|---|---|
+| **Entities, generation gap** | `entity/XxxBase` (`@MappedSuperclass`, what a generator would write) and `entity/Xxx extends XxxBase` (`@Entity`, ours). Keys as in our models: the primary key `objNr` (sequence `<table>_seq`, allocation 50), the API key `id` (UUID), the version `changeCount`. Inheritance: `Professor extends Wizard` (one table, discriminator `type`). JSON columns: `Wand` (a record) and `trunk` (free extra fields). |
+| **Repositories** | One `CrudRepository` per entity, also in two layers: `XxxRepositoryBase` (generated) and `@Repository XxxRepository extends XxxRepositoryBase` (ours, for hand-written queries). Hibernate writes the implementations at compile time (`build/generated/sources/annotationProcessor/.../XxxRepository_.java`): look at them. |
+| **Queries** | `@Find` (by parameter names), `@Query` (JDQL/HQL), `@OrderBy`, `Order`/`Sort` at run time, `@Delete`, bulk `update`. |
+| **Paging** | Offset paging (`Page`, with or without the total) and cursor paging (`CursoredPage`, `/api/wizards/cursor`). Sorting from `?sort=name,-yearOfBirth`, checked against a list of allowed fields. |
+| **Views** | Flat records filled by `@Query` (`select new` is implicit): `repository/HogwartsViews` (a repository without an entity). |
+| **Relations of a page of parents** | `?include=owls,spells` on a page of wizards: one query per relation (`where o.owner.id in :ownerIds`), grouped by parent in Java. 20 wizards with owls and spells = 4 statements (count, page, owls, spells), whatever the page size. |
+| **Behaviour** | Handlers, validations and delete rules in `@Transactional` services (`service/`): rule violations → 422, delete restrictions → 409, stale `changeCount` → 409. Bean Validation on inputs and entities → 400. |
+| **REST** | JAX-RS under `/api`. `GET /api` lists the endpoints. |
+
+## Prerequisites
+
+* Java 21, WildFly 40 (the one of `jpa-dao-demo` will do: `jpa-dao-demo/wildfly-40.0.0.Final`).
+* PostgreSQL and the datasource `java:jboss/datasources/DatastackDS` (set up by `jpa-dao-demo/wildfly/setup.sh`).
+  The application uses its own schema, `jdata`, created on deployment.
+* WildFly's `jakarta-data` subsystem (`urn:wildfly:jakarta-data:community:1.0`). WildFly 40's `standalone.xml` has it,
+  at *community* stability, the default level of WildFly (not of JBoss EAP).
+
+## Build and deploy
+
+```
+./gradlew build                                        # the war: build/libs/jakarta-data-demo.war
+./gradlew deploy -PwildflyHome=/path/to/wildfly        # or set WILDFLY_HOME (or wildflyHome in gradle.properties)
+./gradlew undeploy
+```
+
+On every deployment the schema `jdata` is dropped and created again (`drop-and-create` in `persistence.xml`; Liquibase
+comes in a second step) and the demo data is loaded (`demo/DemoData`: 4 houses, 4 professors, 126 students, 10 spells,
+4 owls).
+
+## Try it
+
+`requests/hogwarts.http` has the requests (IntelliJ HTTP client, VS Code REST Client). With curl:
+
+```
+A=http://localhost:8080/jakarta-data-demo/api
+curl "$A"                                                     # the endpoints
+curl "$A/wizards?size=5&sort=-yearOfBirth&include=owls,spells" # a page with its relations
+curl "$A/wizards/cursor?size=3"                               # cursor paging: then ?after=<next>
+curl "$A/views/wizard-overview?name=%25potter%25"
+curl "$A/views/house-roster"
+```
+
+Errors come as `{"status":409,"code":"staleChangeCount","message":"..."}`.
+
+## Layout
+
+```
+src/main/java/com/aixpertsoft/hogwarts/
+  entity/       XxxBase (generated) + Xxx (ours), enums, the Wand record
+  repository/   XxxRepositoryBase (generated) + XxxRepository (ours), HogwartsViews
+  view/         the records of views and relation rows
+  service/      behaviour: rules, handlers, delete rules
+  rest/         JAX-RS resources, DTOs, paging, error mapping
+  demo/         the demo data, loaded at startup
+src/main/resources/META-INF/persistence.xml
+```
