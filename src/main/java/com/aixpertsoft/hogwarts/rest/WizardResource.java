@@ -6,13 +6,11 @@ import com.aixpertsoft.hogwarts.entity.SchoolStatus;
 import com.aixpertsoft.hogwarts.entity.Wizard;
 import com.aixpertsoft.hogwarts.entity._WizardBase;
 import com.aixpertsoft.hogwarts.repository.HouseRepository;
-import com.aixpertsoft.hogwarts.repository.OwlRepository;
 import com.aixpertsoft.hogwarts.repository.WizardRepository;
 import com.aixpertsoft.hogwarts.repository.WizardSpellRepository;
 import com.aixpertsoft.hogwarts.service.RuleViolation;
 import com.aixpertsoft.hogwarts.service.WizardService;
 import com.aixpertsoft.hogwarts.view.KnownSpellRow;
-import com.aixpertsoft.hogwarts.view.OwlRow;
 import jakarta.data.Order;
 import jakarta.data.page.CursoredPage;
 import jakarta.data.page.Page;
@@ -42,8 +40,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * /api/wizards: wizards and professors. A page of wizards with their owls and spells costs three queries, whatever
- * the page size (?include=owls,spells); /cursor pages by a cursor (the sort key of the last row) instead of a number.
+ * /api/wizards: wizards and professors. A page of wizards with their spells costs three queries (count, page,
+ * spells), whatever the page size (?include=spells); /cursor pages by a cursor (the sort key of the last row) instead of a number.
  */
 @Path("wizards")
 @Produces(MediaType.APPLICATION_JSON)
@@ -57,9 +55,6 @@ public class WizardResource {
 
     @Inject
     HouseRepository houses;
-
-    @Inject
-    OwlRepository owls;
 
     @Inject
     WizardSpellRepository wizardSpells;
@@ -98,14 +93,7 @@ public class WizardResource {
     @GET
     @Path("{id}")
     public WizardDto get(@PathParam("id") UUID id) {
-        return WizardDto.of(service.find(id), owls.ownedBy(List.of(id)), wizardSpells.knownBy(List.of(id)));
-    }
-
-    @GET
-    @Path("{id}/owls")
-    public List<OwlRow> owlsOf(@PathParam("id") UUID id) {
-        service.find(id);
-        return owls.ownedBy(List.of(id));
+        return WizardDto.of(service.find(id), wizardSpells.knownBy(List.of(id)));
     }
 
     @POST
@@ -114,13 +102,13 @@ public class WizardResource {
         apply(input, wizard);
         wizard = service.create(wizard);
         return Response.created(uri.getAbsolutePathBuilder().path(wizard.getId().toString()).build())
-                .entity(WizardDto.of(wizard, null, null)).build();
+                .entity(WizardDto.of(wizard, null)).build();
     }
 
     @PUT
     @Path("{id}")
     public WizardDto update(@PathParam("id") UUID id, @Valid WizardInput input) {
-        return WizardDto.of(service.update(id, Rows.changeCount(input.changeCount()), w -> apply(input, w)), null, null);
+        return WizardDto.of(service.update(id, Rows.changeCount(input.changeCount()), w -> apply(input, w)), null);
     }
 
     @DELETE
@@ -133,7 +121,7 @@ public class WizardResource {
     @POST
     @Path("{id}/spells")
     public List<KnownSpellRow> learn(@PathParam("id") UUID id, @Valid LearnInput input) {
-        service.learn(id, input.spell(), input.level(), input.favourite());
+        service.learn(id, input.spell(), input.level(), input.favourite(), input.acquiredOn());
         return wizardSpells.knownBy(List.of(id));
     }
 
@@ -145,12 +133,10 @@ public class WizardResource {
 
     /** Maps a page of wizards, with the relations asked for: one query per relation for the whole page. */
     private java.util.function.Function<Wizard, WizardDto> withRelations(List<Wizard> page, String include) {
-        Set<String> relations = Rows.include(include, Set.of("owls", "spells"));
+        Set<String> relations = Rows.include(include, Set.of("spells"));
         List<UUID> ids = page.stream().map(Wizard::getId).toList();
-        Map<UUID, List<OwlRow>> owlsOf = relations.contains("owls") ? Rows.byParent(owls.ownedBy(ids), OwlRow::ownerId) : null;
         Map<UUID, List<KnownSpellRow>> spellsOf = relations.contains("spells") ? Rows.byParent(wizardSpells.knownBy(ids), KnownSpellRow::wizardId) : null;
         return w -> WizardDto.of(w,
-                owlsOf == null ? null : owlsOf.getOrDefault(w.getId(), List.of()),
                 spellsOf == null ? null : spellsOf.getOrDefault(w.getId(), List.of()));
     }
 

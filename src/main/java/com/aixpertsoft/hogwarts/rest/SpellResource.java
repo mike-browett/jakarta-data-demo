@@ -4,10 +4,8 @@ import com.aixpertsoft.hogwarts.entity.Spell;
 import com.aixpertsoft.hogwarts.entity.SpellCategory;
 import com.aixpertsoft.hogwarts.entity._SpellBase;
 import com.aixpertsoft.hogwarts.repository.SpellRepository;
-import com.aixpertsoft.hogwarts.repository.WizardRepository;
 import com.aixpertsoft.hogwarts.repository.WizardSpellRepository;
 import com.aixpertsoft.hogwarts.service.NotFound;
-import com.aixpertsoft.hogwarts.service.RuleViolation;
 import com.aixpertsoft.hogwarts.service.SpellService;
 import com.aixpertsoft.hogwarts.view.CasterRow;
 import jakarta.data.Order;
@@ -46,9 +44,6 @@ public class SpellResource {
     SpellRepository spells;
 
     @Inject
-    WizardRepository wizards;
-
-    @Inject
     WizardSpellRepository wizardSpells;
 
     @Inject
@@ -61,7 +56,7 @@ public class SpellResource {
         Map<UUID, List<CasterRow>> casters = Rows.include(include, Set.of("casters")).contains("casters")
                 ? Rows.byParent(wizardSpells.castersOf(result.content().stream().map(Spell::getId).toList()), CasterRow::spellId)
                 : null;
-        return Paging.dto(result, s -> SpellDto.of(s, inventor(s), casters == null ? null : casters.getOrDefault(s.getId(), List.of())));
+        return Paging.dto(result, s -> SpellDto.of(s, casters == null ? null : casters.getOrDefault(s.getId(), List.of())));
     }
 
     /** @Find with one parameter, ANDed with a dynamic order: GET /api/spells/category/CHARM?sort=-difficulty */
@@ -69,14 +64,14 @@ public class SpellResource {
     @Path("category/{category}")
     public List<SpellDto> byCategory(@PathParam("category") SpellCategory category, @QueryParam("sort") String sort) {
         Order<Spell> order = Paging.order(sort, SORTABLE, _SpellBase.name.asc());
-        return spells.byCategory(category, order).stream().map(s -> SpellDto.of(s, null, null)).toList();
+        return spells.byCategory(category, order).stream().map(s -> SpellDto.of(s, null)).toList();
     }
 
     @GET
     @Path("{id}")
     public SpellDto get(@PathParam("id") UUID id) {
         Spell spell = service.find(id);
-        return SpellDto.of(spell, inventor(spell), wizardSpells.castersOf(List.of(id)));
+        return SpellDto.of(spell, wizardSpells.castersOf(List.of(id)));
     }
 
     /** The alternate key byIncantation: GET /api/spells/by/incantation/Lumos */
@@ -84,7 +79,7 @@ public class SpellResource {
     @Path("by/incantation/{incantation}")
     public SpellDto byIncantation(@PathParam("incantation") String incantation) {
         Spell spell = spells.byIncantation(incantation).orElseThrow(() -> new NotFound("No spell with the incantation " + incantation));
-        return SpellDto.of(spell, null, null);
+        return SpellDto.of(spell, null);
     }
 
     @POST
@@ -93,14 +88,14 @@ public class SpellResource {
         apply(input, spell);
         spell = service.create(spell);
         return Response.created(uri.getAbsolutePathBuilder().path(spell.getId().toString()).build())
-                .entity(SpellDto.of(spell, inventor(spell), null)).build();
+                .entity(SpellDto.of(spell, null)).build();
     }
 
     @PUT
     @Path("{id}")
     public SpellDto update(@PathParam("id") UUID id, @Valid SpellInput input) {
         Spell spell = service.update(id, Rows.changeCount(input.changeCount()), s -> apply(input, s));
-        return SpellDto.of(spell, inventor(spell), null);
+        return SpellDto.of(spell, null);
     }
 
     @DELETE
@@ -124,11 +119,5 @@ public class SpellResource {
         s.setUnforgivable(input.unforgivable());
         s.setDifficulty(input.difficulty() == null ? 1 : input.difficulty());
         s.setTaughtInYear(input.taughtInYear() == null ? 1 : input.taughtInYear());
-        s.setInventedBy(input.inventedBy() == null ? null
-                : wizards.byId(input.inventedBy()).orElseThrow(() -> new RuleViolation("unknownWizard", "No wizard " + input.inventedBy())));
-    }
-
-    private static UUID inventor(Spell s) {
-        return s.getInventedBy() == null ? null : s.getInventedBy().getId();
     }
 }

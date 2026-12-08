@@ -12,7 +12,8 @@ deployment). Everything else our DAO does (handlers, validations, delete rules, 
 stays ours, in services. The repositories replace `JpaDao`'s queries, not its behaviour.
 
 The relations of a page of parents work without one query per parent: `where x.owner.id in :ids` into a record,
-grouped in Java. Measured: 20 wizards with owls and spells = 4 SQL statements.
+grouped in Java. Measured: 20 wizards with two relations = 4 SQL statements (count, page, one per
+relation); since the simplification to one relation (spells): 3.
 
 Three things to know before going further:
 
@@ -47,7 +48,7 @@ Three things to know before going further:
 | Named alternate keys, finders `by/<key>` | yes | `@Find byIncantation(String incantation)`. |
 | `"generate": "uuid"` | yes | Field initialiser (`UUID.randomUUID()`). |
 | `"auto": "created" / "modified"` | yes | `@CreationTimestamp` / `@UpdateTimestamp` work with the stateless session. |
-| Date/timestamp defaults (`today`, `now`) | workaround | In the entity's constructor (`Owl`). Column defaults (`CURRENT_DATE`) come with Liquibase. |
+| Date/timestamp defaults (`today`, `now`) | workaround | In a field initialiser (`WizardSpell.acquiredOn = LocalDate.now()`). Column defaults (`CURRENT_DATE`) come with Liquibase. |
 | `versionColumn` (optimistic locking) | yes | `@Version changeCount`. A stale version → `OptimisticLockingFailureException` → 409. |
 | `"ownColumn": false` (JSON extra fields) | yes | `@JdbcTypeCode(SqlTypes.JSON) Map<String,Object> trunk`; also a record (`Wand`) as one JSON column. |
 | LOVs (string/integer) | workaround | Enums here (`SchoolStatus`, `SpellCategory`). Open LOVs stay strings, checked in the service. |
@@ -59,10 +60,10 @@ Three things to know before going further:
 |---|---|---|
 | BEFORE handlers → validations → write | workaround | In the service around the repository call (`WizardService.create`: `tidyNames`, `check`, `insert`). No lifecycle hooks in a stateless session. |
 | AFTER / AFTER_COMMIT handlers | open | CDI events with `@Observes(during = TransactionPhase.AFTER_SUCCESS)` would do it; not in the demo. |
-| Bean Validation | yes | On the REST inputs (`@Valid`) and on the entities (`@NotBlank` on `Professor.subject`, `@Pattern` on `Owl.ringNumber`). → 400 `invalid`. |
+| Bean Validation | yes | On the REST inputs (`@Valid`) and on the entities (`@NotBlank` on `Professor.subject`, `@Min`/`@Max` on `WizardSpell.level`). → 400 `invalid`. |
 | Rule violations | workaround | `RuleViolation` → 422 with the rule's code. |
 | `onDelete` database cascade | yes | DDL/Liquibase concern. Bulk `delete` queries with an entity parameter. |
-| `onDelete` with events (DAO cascades) | workaround | The service deletes the children first (`WizardService.delete`: links, inventor, owls). |
+| `onDelete` with events (DAO cascades) | workaround | The service deletes the children first (`WizardService.delete`: the WizardSpell links, then the wizard). |
 | `restrict` (409) | workaround | Service counts (`countMembers`) → `Conflict` → 409. |
 | Bulk update/delete | yes, limited | `@Query("update Spell set ...")`. No implicit joins in a bulk statement (`where wizard.id = :id` is refused): pass the entity (`where wizard = :wizard`). |
 
@@ -76,7 +77,7 @@ Three things to know before going further:
 | Cursor (keyset) paging | yes | `CursoredPage`, `PageRequest.afterCursor(Cursor.forKey(name, objNr))`. The order must be unique (we append `objNr`). |
 | Filters from the client (`FilterCriteria` → HQL) | open | Not in Jakarta Data 1.0. Options: Hibernate's `Restriction<T>` parameter on a `@Find` (Hibernate 7), or a resource accessor method `StatelessSession session()` in the repository and our HQL builder on it. To try next. |
 | Views (flat) | yes | `@Query("select ... from Wizard w left join w.house h where ...")` into a record (`WizardOverview`), with paging. A repository without an entity (`HogwartsViews`). |
-| Relations of a page of parents | yes | One query per relation: `select o.owner.id, ... from Owl o where o.owner.id in :ownerIds` into a record, grouped by parent in Java (`Rows.byParent`). Fixed number of statements. |
+| Relations of a page of parents | yes | One query per relation: `select ws.wizard.id, s.id, ... from WizardSpell ws join ws.spell s where ws.wizard.id in :wizardIds` into a record, grouped by parent in Java (`Rows.byParent`). Fixed number of statements. |
 | Joins into views with aggregates | yes | `HouseRoster`: `left join Wizard w on w.house = h group by ...`. |
 
 ### Platform

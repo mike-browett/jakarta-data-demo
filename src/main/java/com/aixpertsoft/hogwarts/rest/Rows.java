@@ -20,7 +20,7 @@ final class Rows {
         return rows.stream().collect(Collectors.groupingBy(parent, LinkedHashMap::new, Collectors.toList()));
     }
 
-    /** ?include=owls,spells as a set of names, checked against the relations a resource has. */
+    /** ?include=spells as a set of names, checked against the relations a resource has. */
     static Set<String> include(String include, Set<String> allowed) {
         if (include == null || include.isBlank()) return Set.of();
         Set<String> names = Arrays.stream(include.split(",")).map(String::trim).collect(Collectors.toSet());

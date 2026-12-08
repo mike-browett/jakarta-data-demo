@@ -13,6 +13,8 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 
+import java.time.LocalDate;
+
 /**
  * GENERATED (generation gap): the many-to-many relation WizardSpell as an entity, because it has attributes of its
  * own (level, favourite); {@link WizardSpell} is the entity.
@@ -44,6 +46,10 @@ public abstract class WizardSpellBase {
     @Column(nullable = false)
     private boolean favourite;
 
+    /** When the wizard learnt the spell; today when not given. */
+    @Column(name = "acquired_on", nullable = false)
+    private LocalDate acquiredOn = LocalDate.now();
+
     public Long getObjNr() { return objNr; }
     public Wizard getWizard() { return wizard; }
     public void setWizard(Wizard wizard) { this.wizard = wizard; }
@@ -53,4 +59,6 @@ public abstract class WizardSpellBase {
     public void setLevel(int level) { this.level = level; }
     public boolean isFavourite() { return favourite; }
     public void setFavourite(boolean favourite) { this.favourite = favourite; }
+    public LocalDate getAcquiredOn() { return acquiredOn; }
+    public void setAcquiredOn(LocalDate acquiredOn) { this.acquiredOn = acquiredOn; }
 }

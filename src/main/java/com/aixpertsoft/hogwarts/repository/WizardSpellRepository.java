@@ -22,12 +22,12 @@ public interface WizardSpellRepository extends CrudRepository<WizardSpell, Long>
     Optional<WizardSpell> link(UUID wizardId, UUID spellId);
 
     /** The spells of many wizards in one query. */
-    @Query("select ws.wizard.id, s.id, s.name, s.category, ws.level, ws.favourite from WizardSpell ws join ws.spell s"
+    @Query("select ws.wizard.id, s.id, s.name, s.category, ws.level, ws.favourite, ws.acquiredOn from WizardSpell ws join ws.spell s"
             + " where ws.wizard.id in :wizardIds order by ws.wizard.id, ws.favourite desc, ws.level desc, s.name")
     List<KnownSpellRow> knownBy(Collection<UUID> wizardIds);
 
     /** The casters of many spells in one query. */
-    @Query("select ws.spell.id, w.id, w.name, ws.level, ws.favourite from WizardSpell ws join ws.wizard w"
+    @Query("select ws.spell.id, w.id, w.name, ws.level, ws.favourite, ws.acquiredOn from WizardSpell ws join ws.wizard w"
             + " where ws.spell.id in :spellIds order by ws.spell.id, ws.level desc, w.name")
     List<CasterRow> castersOf(Collection<UUID> spellIds);
 

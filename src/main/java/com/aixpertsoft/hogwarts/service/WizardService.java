@@ -4,7 +4,6 @@ import com.aixpertsoft.hogwarts.entity.Professor;
 import com.aixpertsoft.hogwarts.entity.SchoolStatus;
 import com.aixpertsoft.hogwarts.entity.Wizard;
 import com.aixpertsoft.hogwarts.entity.WizardSpell;
-import com.aixpertsoft.hogwarts.repository.OwlRepository;
 import com.aixpertsoft.hogwarts.repository.SpellRepository;
 import com.aixpertsoft.hogwarts.repository.WizardRepository;
 import com.aixpertsoft.hogwarts.repository.WizardSpellRepository;
@@ -41,9 +40,6 @@ public class WizardService {
     @Inject
     SpellRepository spells;
 
-    @Inject
-    OwlRepository owls;
-
     public Wizard find(UUID id) {
         return wizards.withHouse(id).orElseThrow(() -> new NotFound("Wizard", id));
     }
@@ -77,18 +73,19 @@ public class WizardService {
     }
 
     /**
-     * The delete rules of the relations, run here as our DAO does with "events": the wizard's spell links go
-     * (cascadeLinks), the spells it invented and its owls stay, without it (setNull).
+     * The delete rule of WizardSpell, run here as our DAO does with "events": the wizard's spell links go
+     * (cascadeLinks).
      */
     public void delete(UUID id) {
         Wizard wizard = find(id);
         wizardSpells.unlinkAll(wizard);
-        spells.forgetInventor(wizard);
-        owls.release(wizard);
         wizards.delete(wizard);
     }
 
-    public WizardSpell learn(UUID wizardId, UUID spellId, int level, boolean favourite) {
+    public WizardSpell learn(UUID wizardId, UUID spellId, int level, boolean favourite, LocalDate acquiredOn) {
+        if (acquiredOn != null && acquiredOn.isAfter(LocalDate.now())) {
+            throw new RuleViolation("acquiredNotInFuture", "AcquiredOn is in the future");
+        }
         Wizard wizard = find(wizardId);
         var spell = spells.byId(spellId).orElseThrow(() -> new NotFound("Spell", spellId));
         WizardSpell link = wizardSpells.link(wizardId, spellId).orElseGet(WizardSpell::new);
@@ -96,6 +93,7 @@ public class WizardService {
         link.setSpell(spell);
         link.setLevel(level);
         link.setFavourite(favourite);
+        if (acquiredOn != null) link.setAcquiredOn(acquiredOn);
         return wizardSpells.save(link);
     }
 

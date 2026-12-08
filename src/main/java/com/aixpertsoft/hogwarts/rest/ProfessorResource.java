@@ -22,6 +22,6 @@ public class ProfessorResource {
     @GET
     public List<WizardDto> bySubject(@QueryParam("subject") String subject) {
         if (subject == null) throw new BadRequestException("Give the subject: ?subject=Potions");
-        return professors.bySubject(subject).stream().map(p -> WizardDto.of(p, null, null)).toList();
+        return professors.bySubject(subject).stream().map(p -> WizardDto.of(p, null)).toList();
     }
 }

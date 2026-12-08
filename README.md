@@ -6,6 +6,15 @@ views, REST. One war, deployed to WildFly 40.
 
 The verdict, point by point against our specifications: [EVALUATION.md](EVALUATION.md).
 
+## The model
+
+A reduced Hogwarts: `House`, `Wizard`, `Professor` (a wizard), `Spell`.
+
+* House 1:N Wizard (`Wizard.house`; a house with members is not deleted).
+* Wizard M:N Spell, through the entity `WizardSpell` with the relation's own fields: `level` (1..9), `favourite`,
+  `acquiredOn` (today when not given, not in the future). A wizard's links go with the wizard; a spell somebody knows is
+  not deleted.
+
 ## What it shows
 
 | | |
@@ -15,7 +24,7 @@ The verdict, point by point against our specifications: [EVALUATION.md](EVALUATI
 | **Queries** | `@Find` (by parameter names), `@Query` (JDQL/HQL), `@OrderBy`, `Order`/`Sort` at run time, `@Delete`, bulk `update`. |
 | **Paging** | Offset paging (`Page`, with or without the total) and cursor paging (`CursoredPage`, `/api/wizards/cursor`). Sorting from `?sort=name,-yearOfBirth`, checked against a list of allowed fields. |
 | **Views** | Flat records filled by `@Query` (`select new` is implicit): `repository/HogwartsViews` (a repository without an entity). |
-| **Relations of a page of parents** | `?include=owls,spells` on a page of wizards: one query per relation (`where o.owner.id in :ownerIds`), grouped by parent in Java. 20 wizards with owls and spells = 4 statements (count, page, owls, spells), whatever the page size. |
+| **Relations of a page of parents** | `?include=spells` on a page of wizards, `?include=casters` on spells, `?include=members` on houses: one query per relation for the whole page (`where ws.wizard.id in :wizardIds`), grouped by parent in Java. A page of wizards with their spells = 3 statements (count, page, spells), whatever the page size. |
 | **Behaviour** | Handlers, validations and delete rules in `@Transactional` services (`service/`): rule violations → 422, delete restrictions → 409, stale `changeCount` → 409. Bean Validation on inputs and entities → 400. |
 | **REST** | JAX-RS under `/api`. `GET /api` lists the endpoints. |
 
@@ -37,7 +46,7 @@ The verdict, point by point against our specifications: [EVALUATION.md](EVALUATI
 
 On every deployment the schema `jdata` is dropped and created again (`drop-and-create` in `persistence.xml`; Liquibase
 comes in a second step) and the demo data is loaded (`demo/DemoData`: 4 houses, 4 professors, 126 students, 10 spells,
-4 owls).
+11 spells known).
 
 ## Try it
 
@@ -46,7 +55,7 @@ comes in a second step) and the demo data is loaded (`demo/DemoData`: 4 houses, 
 ```
 A=http://localhost:8080/jakarta-data-demo/api
 curl "$A"                                                     # the endpoints
-curl "$A/wizards?size=5&sort=-yearOfBirth&include=owls,spells" # a page with its relations
+curl "$A/wizards?size=5&sort=-yearOfBirth&include=spells"      # a page with its relations
 curl "$A/wizards/cursor?size=3"                               # cursor paging: then ?after=<next>
 curl "$A/views/wizard-overview?name=%25potter%25"
 curl "$A/views/house-roster"

@@ -1,7 +1,6 @@
 package com.aixpertsoft.hogwarts.demo;
 
 import com.aixpertsoft.hogwarts.entity.House;
-import com.aixpertsoft.hogwarts.entity.Owl;
 import com.aixpertsoft.hogwarts.entity.Professor;
 import com.aixpertsoft.hogwarts.entity.SchoolStatus;
 import com.aixpertsoft.hogwarts.entity.Spell;
@@ -10,7 +9,6 @@ import com.aixpertsoft.hogwarts.entity.Wand;
 import com.aixpertsoft.hogwarts.entity.Wizard;
 import com.aixpertsoft.hogwarts.entity.WizardSpell;
 import com.aixpertsoft.hogwarts.repository.HouseRepository;
-import com.aixpertsoft.hogwarts.repository.OwlRepository;
 import com.aixpertsoft.hogwarts.repository.SpellRepository;
 import com.aixpertsoft.hogwarts.repository.WizardRepository;
 import com.aixpertsoft.hogwarts.repository.WizardSpellRepository;
@@ -30,7 +28,7 @@ import java.util.Map;
 
 /**
  * The demo data, written at every start into the schema Hibernate has just created (drop-and-create): 4 houses,
- * professors, students (with 120 more, for paging), spells, who knows which spell, owls. Written with the
+ * professors, students (with 120 more, for paging), spells, who knows which spell. Written with the
  * repositories' insertAll. @Dependent: the repositories (and their StatelessSessions) live only for this call.
  */
 @Dependent
@@ -49,9 +47,6 @@ public class DemoData {
 
     @Inject
     WizardSpellRepository wizardSpells;
-
-    @Inject
-    OwlRepository owls;
 
     @Transactional
     @ActivateRequestContext
@@ -91,16 +86,16 @@ public class DemoData {
 
         Map<String, Spell> spell = new LinkedHashMap<>();
         for (Spell s : spells.insertAll(List.of(
-                spell("Expelliarmus", "Expelliarmus", SpellCategory.CHARM, false, 2, 2, null),
-                spell("Lumos", "Lumos", SpellCategory.CHARM, false, 1, 1, null),
-                spell("Alohomora", "Alohomora", SpellCategory.CHARM, false, 1, 1, null),
-                spell("Levitation Charm", "Wingardium Leviosa", SpellCategory.CHARM, false, 1, 1, null),
-                spell("Jelly-Legs Jinx", "Locomotor Wibbly", SpellCategory.JINX, false, 2, 3, null),
-                spell("Sectumsempra", "Sectumsempra", SpellCategory.CURSE, false, 5, 6, wizard.get("Severus Snape")),
-                spell("Levicorpus", "Levicorpus", SpellCategory.JINX, false, 3, 6, wizard.get("Severus Snape")),
-                spell("Episkey", "Episkey", SpellCategory.HEALING, false, 2, 5, null),
-                spell("Killing Curse", "Avada Kedavra", SpellCategory.CURSE, true, 5, 7, null),
-                spell("Cruciatus Curse", "Crucio", SpellCategory.CURSE, true, 5, 7, null)))) {
+                spell("Expelliarmus", "Expelliarmus", SpellCategory.CHARM, false, 2, 2),
+                spell("Lumos", "Lumos", SpellCategory.CHARM, false, 1, 1),
+                spell("Alohomora", "Alohomora", SpellCategory.CHARM, false, 1, 1),
+                spell("Levitation Charm", "Wingardium Leviosa", SpellCategory.CHARM, false, 1, 1),
+                spell("Jelly-Legs Jinx", "Locomotor Wibbly", SpellCategory.JINX, false, 2, 3),
+                spell("Sectumsempra", "Sectumsempra", SpellCategory.CURSE, false, 5, 6),
+                spell("Levicorpus", "Levicorpus", SpellCategory.JINX, false, 3, 6),
+                spell("Episkey", "Episkey", SpellCategory.HEALING, false, 2, 5),
+                spell("Killing Curse", "Avada Kedavra", SpellCategory.CURSE, true, 5, 7),
+                spell("Cruciatus Curse", "Crucio", SpellCategory.CURSE, true, 5, 7)))) {
             spell.put(s.getName(), s);
         }
 
@@ -117,11 +112,6 @@ public class DemoData {
                 knows(wizard.get("Severus Snape"), spell.get("Levicorpus"), 9, false),
                 knows(wizard.get("Filius Flitwick"), spell.get("Levitation Charm"), 9, true)));
 
-        owls.insertAll(List.of(
-                owl("Hedwig", "SNOWY", "White", "ACME-HEDWIG", wizard.get("Harry Potter")),
-                owl("Errol", "GREAT_GREY", "Grey", "ACME-ERROL", wizard.get("Ron Weasley")),
-                owl("Pigwidgeon", "SCOPS", "Grey", "ACME-PIG", wizard.get("Ron Weasley")),
-                owl("Hermes", "BARN", "Brown", "ACME-HERMES", null)));
 
         LOG.log(System.Logger.Level.INFO, "Demo data: {0} houses, {1} wizards, {2} spells", house.size(), wizard.size(), spell.size());
     }
@@ -158,7 +148,7 @@ public class DemoData {
     }
 
     private static Spell spell(String name, String incantation, SpellCategory category, boolean unforgivable,
-                               int difficulty, int year, Wizard inventor) {
+                               int difficulty, int year) {
         Spell s = new Spell();
         s.setName(name);
         s.setIncantation(incantation);
@@ -166,7 +156,6 @@ public class DemoData {
         s.setUnforgivable(unforgivable);
         s.setDifficulty(difficulty);
         s.setTaughtInYear(year);
-        s.setInventedBy(inventor);
         return s;
     }
 
@@ -176,16 +165,7 @@ public class DemoData {
         ws.setSpell(spell);
         ws.setLevel(level);
         ws.setFavourite(favourite);
+        if (wizard.getEnrolledOn() != null) ws.setAcquiredOn(wizard.getEnrolledOn().plusYears(level % 4));
         return ws;
-    }
-
-    private static Owl owl(String name, String breed, String plumage, String ring, Wizard owner) {
-        Owl o = new Owl();
-        o.setName(name);
-        o.setBreed(breed);
-        o.setPlumage(plumage);
-        o.setRingNumber(ring);
-        o.setOwner(owner);
-        return o;
     }
 }

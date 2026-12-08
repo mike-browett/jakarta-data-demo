@@ -5,15 +5,14 @@
 @wizard = <a wizard id>
 @house = <a house id, e.g. Gryffindor's>
 @spell = <a spell id>
-@owl = <an owl id>
 
 ### The endpoints
 GET {{api}}
 
 ### ---------- Paging, sorting, relations of a page ----------
 
-### A page of wizards, sorted, with their owls and spells: 4 SQL statements (count, page, owls, spells)
-GET {{api}}/wizards?page=1&size=20&sort=-yearOfBirth,name&include=owls,spells
+### A page of wizards, sorted, with their spells: 3 SQL statements (count, page, spells)
+GET {{api}}/wizards?page=1&size=20&sort=-yearOfBirth,name&include=spells
 
 ### Cursor paging (keyset): give "next" of the answer as ?after=
 GET {{api}}/wizards/cursor?size=3
@@ -27,12 +26,9 @@ GET {{api}}/houses?sort=name&include=members
 ### Spells with the wizards who know them
 GET {{api}}/spells?include=casters&sort=-difficulty
 
-### The owls of several wizards in one request
-GET {{api}}/owls/owned-by?owner={{wizard}}&owner={{wizard}}
-
 ### ---------- Finders ----------
 
-### One wizard, with owls and spells
+### One wizard, with its spells
 GET {{api}}/wizards/{{wizard}}
 
 ### @Find with a static @OrderBy, on a subclass repository
@@ -93,25 +89,22 @@ Content-Type: application/json
 
 { "name": "", "yearOfBirth": 5 }
 
-### Learn a spell (the relation WizardSpell with its attributes; again = change the level)
+### Learn a spell (the relation WizardSpell with its fields; again = change them). acquiredOn: today when not given
 POST {{api}}/wizards/{{wizard}}/spells
 Content-Type: application/json
 
-{ "spell": "{{spell}}", "level": 2, "favourite": false }
+{ "spell": "{{spell}}", "level": 2, "favourite": false, "acquiredOn": "1992-03-01" }
+
+### acquiredOn in the future: 422 acquiredNotInFuture
+POST {{api}}/wizards/{{wizard}}/spells
+Content-Type: application/json
+
+{ "spell": "{{spell}}", "level": 2, "acquiredOn": "2099-01-01" }
 
 ### Forget it
 DELETE {{api}}/wizards/{{wizard}}/spells/{{spell}}
 
-### An owl (adoptedOn and lastSeen default to today and now). A third owl for one owner: 422 ownerOwlLimit
-POST {{api}}/owls
-Content-Type: application/json
-
-{ "name": "Hoot", "breed": "BARN", "owner": "{{wizard}}" }
-
-### A bulk update (@Query "update ...")
-POST {{api}}/owls/{{owl}}/delivered
-
-### Bulk update of a category
+### A bulk update (@Query "update ..."): the spells of a category get harder
 POST {{api}}/spells/harder?category=CHARM
 
 ### ---------- Deleting ----------
@@ -122,5 +115,5 @@ DELETE {{api}}/houses/{{house}}
 ### A spell somebody knows: 409 spellIsKnown (restrict)
 DELETE {{api}}/spells/{{spell}}
 
-### A wizard: forgets the spells, releases the owls, clears "invented by", then deletes
+### A wizard: its spell links go first, then the wizard
 DELETE {{api}}/wizards/{{wizard}}

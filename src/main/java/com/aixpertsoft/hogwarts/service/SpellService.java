@@ -21,7 +21,7 @@ public class SpellService {
     WizardSpellRepository wizardSpells;
 
     public Spell find(UUID id) {
-        return spells.withInventor(id).orElseThrow(() -> new NotFound("Spell", id));
+        return spells.byId(id).orElseThrow(() -> new NotFound("Spell", id));
     }
 
     public Spell create(Spell spell) {

@@ -21,8 +21,8 @@ public interface HogwartsViews {
             + " from Wizard w left join w.house h where lower(w.name) like lower(:name) order by w.name, w.id")
     Page<WizardOverview> wizardOverview(String name, PageRequest pageRequest);
 
-    @Query("select s.id, s.name, s.incantation, s.category, s.unforgivable, s.difficulty, i.name"
-            + " from Spell s left join s.inventedBy i"
+    @Query("select s.id, s.name, s.incantation, s.category, s.unforgivable, s.difficulty"
+            + " from Spell s"
             + " where lower(s.name) like lower(:name) or lower(s.incantation) like lower(:name) order by s.name, s.id")
     Page<SpellBookEntry> spellBook(String name, PageRequest pageRequest);
 
