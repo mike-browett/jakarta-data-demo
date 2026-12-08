@@ -1,21 +1,20 @@
 package com.aixpertsoft.hogwarts.rules;
 
 import com.aixpertsoft.hogwarts.entity.Spell;
-import com.aixpertsoft.jakartadata.core.RuleViolation;
-import com.aixpertsoft.jakartadata.core.events.EntityListenerRegistrar;
 import com.aixpertsoft.jakartadata.core.events.EntityListeners;
+import com.aixpertsoft.jakartadata.core.events.ListenerRegistree;
 
 import jakarta.enterprise.context.ApplicationScoped;
 
-/** The spells' rules as entity listeners. */
+/** The spells' rules, registered in code. */
 @ApplicationScoped
-public class SpellRules implements EntityListenerRegistrar {
+public class SpellRules implements ListenerRegistree {
 
     @Override
     public void register(EntityListeners listeners) {
-        listeners.onUpdated(Spell.class, "unforgivableIsForever", e -> {
-            if (Boolean.TRUE.equals(e.changes().before("unforgivable")) && !e.entity().isUnforgivable()) {
-                throw new RuleViolation("unforgivableIsForever", "Once unforgivable, always unforgivable (true to false)");
+        listeners.on(Spell.class).validate("unforgivableIsForever", v -> {
+            if (Boolean.TRUE.equals(v.changes().before("unforgivable")) && !v.entity().isUnforgivable()) {
+                v.reject("unforgivableIsForever", "Once unforgivable, always unforgivable (true to false)");
             }
         });
     }

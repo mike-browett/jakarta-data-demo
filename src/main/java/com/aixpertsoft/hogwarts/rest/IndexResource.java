@@ -25,7 +25,7 @@ public class IndexResource {
         m.put("wizardOverview", "/api/views/wizard-overview?name=%25potter%25");
         m.put("spellBook", "/api/views/spell-book?name=%25us");
         m.put("houseRoster", "/api/views/house-roster");
-        m.put("committed", "/api/committed?object=Wizard (what listeners of EntityCommitted saw)");
+        m.put("committed", "/api/committed?object=Wizard (what a handler after the commit saw)");
         return m;
     }
 }

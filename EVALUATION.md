@@ -18,14 +18,20 @@ no SPI. Hibernate stays in the entities' mapping (JSON columns, timestamps) and 
   * The annotation processor checks them at compile time: a mistake is a warning, and `-Werror` makes it fail the
     build. Their names are constants written next to them (`WizardQueries.MEMBERS_OF`), so F3 leads to the JPQL.
   * Criteria queries for what is given at run time.
-* The services are gone. "Before" handlers and delete rules are DAO hooks, and validations are entity listeners.
-* Entity events, fired by the DAO after each write (it flushes first):
-  * `EntityCreated`, `EntityUpdated` (with the values before) and `EntityDeleted`, in the transaction;
-  * `EntityCommitted` after the commit (a JTA synchronization), synchronous or asynchronous.
-  * Listeners are registered at start-up by `EntityListenerRegistrar`s.
+* The services are gone. "Before" handlers and delete rules are DAO hooks.
+* Business logic in validators and handlers, fired by the DAO (`core.events`):
+  * **Validators** run before an insert or an update is written. All of them run, and the violations come back
+    together (422, `violations`). Their queries see the database before the write (flush mode COMMIT meanwhile).
+  * **Handlers** of `EntityCreated`, `EntityModified` (with the values before) and `EntityDeleted`, in one of three
+    phases: `IN_TRANSACTION` (right after the write, with the entity; an exception rolls back), `AFTER_COMMIT` and
+    `AFTER_COMMIT_ASYNC` (a JTA synchronization; the handler gets the list of the transaction's changes as
+    `Committed`: type, key, changes, no entity; one per entity, its modifications merged).
+  * Registered two ways, into one registry (`EntityListeners`): annotations on bean methods (`@Validate`,
+    `@OnCreated`, `@OnModified`, `@OnDeleted`, found at start-up), or code (`ListenerRegistree`, or
+    `EntityListeners.get().on(Wizard.class)...` from anywhere).
 
-The REST API is the same. The Postman collection is green: the 42 requests of `main`, one of them changed (see 2
-below), plus 14 requests for the events (54 requests, 104 assertions).
+The REST API is the same. The Postman collection is green: the 42 requests of `main`, plus 15 requests for the validators and
+handlers (55 requests, 106 assertions).
 
 | | Jakarta Data (`main`) | DAO (`spike-dao`) |
 |---|---|---|
@@ -35,32 +41,42 @@ below), plus 14 requests for the events (54 requests, 104 assertions).
 | Compile-checked queries | yes (`@Find`, `@Query`) | yes: JPQL named queries, checked by the processor |
 | Dynamic order, criteria | `Order`, `Sort`, `@Find` parameters | criteria API |
 | Paging | `Page`, `CursoredPage` | `setFirstResult`/`setMaxResults` + a count query; no cursor paging (dropped) |
-| Where the behaviour is | services around the repositories: whoever calls a repository directly skips the rules | DAO hooks and entity listeners: every write through a DAO runs them |
-| Values before an update | kept by hand in the service | a snapshot through the JPA metamodel, taken only if a listener wants it, as `Changes` |
-| After the commit | nothing | `EntityCommitted`, from a JTA synchronization (`TransactionSynchronizationRegistry`), as `jpa-dao-demo` does |
-| Asynchronous | — | `Delivery.ASYNC`: the managed executor (log of a rename, in `EE-ManagedExecutorService-default-Thread-n`) |
-| Lines (without the view records) | repositories + services 501, core 290 | DAOs + rules 557 (with the new rules and the committed log), core 461, events 354 |
+| Where the behaviour is | services around the repositories: whoever calls a repository directly skips the rules | DAO hooks, validators and handlers: every write through a DAO runs them |
+| Values before an update | kept by hand in the service | a snapshot through the JPA metamodel, taken only if a validator or handler wants it, as `Changes` |
+| After the commit | nothing | handlers of the phase `AFTER_COMMIT(_ASYNC)`, from a JTA synchronization (`TransactionSynchronizationRegistry`), as `jpa-dao-demo` does; the changes of a transaction in one call |
+| Asynchronous | — | `AFTER_COMMIT_ASYNC`: the managed executor (log of a rename, welcome mail, in `EE-ManagedExecutorService-default-Thread-n`) |
+| Lines (without the view records) | repositories + services 501, core 290 | DAOs + rules 570 (with the new rules and the committed log), core 496, events 758 |
 
 What the spike found:
 
 1. **Plain JPA is enough.** Strict JPQL works too: WildFly's compliance setting is on, and
    `hibernate.jpa.compliance.query=false` is gone. JPQL needs `select`, `select new` with the record's full name, and
    a count query beside each paged query.
-2. **Bean Validation comes before the listeners.** Hibernate validates the entity when it is written. The listeners
-   run after the DAO's flush. A professor without a subject is a 400 `invalid` (`@NotBlank` on `Professor.subject`),
-   not a 422 `subjectRequired`: the Postman test is changed. A rule that repeats a constraint never fires.
-3. **Listeners run after the flush, not during it.** They may query freely, and they see the row just written:
-   `maxFavourites` simply counts the favourites, this link included.
+2. **Validators come before the entity's Bean Validation.** Hibernate validates the entity when it is flushed, after
+   the validators. A professor without a subject is a 422 `subjectRequired` (the validator), not a 400 `invalid`
+   (`@NotBlank` on `Professor.subject`). Bean Validation of the request (the JAX-RS input) still comes first.
+3. **Validators see the database before the write.** The DAO sets the flush mode to COMMIT while they run, otherwise a
+   query would flush the entity first. `maxFavourites` counts the favourites in the database, this link not among
+   them yet: `>= 3`, and only when `favourite` is new or changed. In `insertAll`, the validators do not see the
+   other entities of the same call.
 4. **Only writes through the DAO fire events.** A setter on a managed entity is written by dirty checking but fires
    nothing. `DemoData` graduates Cedric with `update`, not a setter. Bulk statements (`makeHarder`) and the database's
    cascades fire nothing either. The DAO deletes a wizard's links one by one, so that their listeners run.
 5. **The values before come from a snapshot.** The DAO reads the attributes through the JPA metamodel before and after
-   the change, and only if a listener wants them. References are kept as the primary key (`PersistenceUnitUtil`).
+   the change, and only if a validator or a handler wants them. References are kept as the primary key (`PersistenceUnitUtil`).
 6. **A rule on creation also checks the demo data.** "A new wizard is ENROLLED" refused the graduate Cedric:
    `DemoData` now creates him, then updates him.
-7. **After commit is best effort.** `EntityCommitted` is kept in memory with the transaction. It is lost if the server
-   stops. A failure is logged, and the change stays committed.
-8. **Errors by SQL state.** A duplicate key is `23505`, standard JDBC. No Hibernate exception classes are used.
+7. **After commit is best effort.** The changes are kept in memory with the transaction. They are lost if the server
+   stops. A failure is logged, and the change stays committed. A durable variant (JMS, or an outbox table) is for
+   later, where nothing may be lost.
+8. **After the commit, keys, not entities.** A handler gets `Committed` (type, API key, changes): the persistence
+   context is closed, and an asynchronous handler runs in another thread. It reads what it needs again in a
+   transaction of its own (`WelcomeMail`: `@Transactional`, the wizard's house loaded lazily there). The changes of
+   a transaction come in one call: the demo data's 130 wizards are one "welcome mail" call.
+9. **Annotations need nothing but CDI.** At start-up, the deployment's beans are searched for the annotations
+    (`BeanManager.getBeans`), no CDI extension (no SPI). The method is called on the bean's contextual reference:
+    injection and `@Transactional` work, a package-private method too. A wrong parameter type fails the deployment.
+10. **Errors by SQL state.** A duplicate key is `23505`, standard JDBC. No Hibernate exception classes are used.
 
 A first version used Hibernate's own APIs: `@HQL`/`@Find`, `SelectionSpecification`, and events from an `Integrator`
 (the SPI, through `META-INF/services`). It worked, but:

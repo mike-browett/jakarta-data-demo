@@ -84,7 +84,7 @@ public class DemoData {
         Map<String, Wizard> wizard = new LinkedHashMap<>();
         for (Wizard w : wizards.insertAll(people)) wizard.put(w.getName(), w);
         // a new wizard is ENROLLED (rule schoolStatusFlow): Cedric graduates afterwards, by an update of the DAO (the
-        // listeners of EntityUpdated see ENROLLED -> GRADUATED)
+        // validators see ENROLLED -> GRADUATED)
         Wizard cedric = wizard.get("Cedric Diggory");
         wizards.update(cedric.getId(), cedric.getChangeCount(), w -> w.setSchoolStatus(SchoolStatus.GRADUATED));
 

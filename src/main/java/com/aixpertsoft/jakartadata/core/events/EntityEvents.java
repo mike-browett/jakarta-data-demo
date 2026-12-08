@@ -1,11 +1,14 @@
 package com.aixpertsoft.jakartadata.core.events;
 
 import com.aixpertsoft.jakartadata.core.DataObject;
-import com.aixpertsoft.jakartadata.core.events.EntityCommitted.Kind;
+import com.aixpertsoft.jakartadata.core.RuleViolation;
+import com.aixpertsoft.jakartadata.core.events.EntityListeners.Kind;
+import com.aixpertsoft.jakartadata.core.events.EntityListeners.Listener;
 
 import jakarta.annotation.Resource;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.FlushModeType;
 import jakarta.persistence.PersistenceUnitUtil;
 import jakarta.persistence.metamodel.Attribute;
 import jakarta.transaction.Status;
@@ -21,42 +24,74 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Fires the entity events of the DAOs' writes, in plain JPA and JTA. An event is built only if a listener wants it
- * ({@link EntityListeners#wants}).
+ * Runs the validators and fires the entity events of the DAOs' writes, in plain JPA and JTA, for the listeners of
+ * {@link EntityListeners}: an event is built only if somebody listens to it.
  *
  * <ul>
- * <li>{@link EntityCreated}, {@link EntityUpdated}, {@link EntityDeleted}: now, in the transaction; a listener's
- *     exception goes up to the DAO's caller, and the transaction rolls back.
- * <li>{@link EntityCommitted}: kept with the transaction (TransactionSynchronizationRegistry) and fired once it has
- *     committed; dropped if it rolls back. In memory: lost if the server stops before.
+ * <li>Validators: before the write; all of them run, then the violations, if any, are thrown together.
+ * <li>{@link EntityCreated}, {@link EntityModified}, {@link EntityDeleted}: right after the write, in the transaction.
+ * <li>After the commit: the changes are kept with the transaction (TransactionSynchronizationRegistry), one per entity
+ *     and handler, and each handler gets its list once the transaction has committed; dropped if it rolls back. In
+ *     memory: lost if the server stops before.
  * </ul>
  */
 @ApplicationScoped
 public class EntityEvents {
 
-    private static final EntityListeners LISTENERS = EntityListeners.INSTANCE;
+    private static final EntityListeners LISTENERS = EntityListeners.get();
     private static final Object PENDING = EntityEvents.class.getName() + ".pending";
 
     @Resource
     TransactionSynchronizationRegistry transactions;
 
-    /** Whether an update of this entity needs the values before (a listener of EntityUpdated or EntityCommitted). */
+    /** Whether a modification of this entity needs the values before: a validator, or a handler of modifications. */
     public boolean wantsChanges(Object entity) {
-        return LISTENERS.wants(entity.getClass(), EntityUpdated.class) || LISTENERS.wants(entity.getClass(), EntityCommitted.class);
+        return LISTENERS.wants(entity.getClass(), Kind.VALIDATE) || LISTENERS.wants(entity.getClass(), Kind.MODIFIED);
     }
 
-    public void created(Object entity) {
-        if (LISTENERS.wants(entity.getClass(), EntityCreated.class)) LISTENERS.fire(new EntityCreated<>(entity));
+    /**
+     * Runs the validators of the entity before it is written. Their queries see the database before this write: the
+     * flush mode is COMMIT meanwhile, so that a query does not flush the entity first.
+     */
+    public void validate(EntityManager em, Object entity, boolean created, Changes changes) {
+        List<Listener> validators = LISTENERS.matching(entity.getClass(), Kind.VALIDATE, Phase.IN_TRANSACTION);
+        if (validators.isEmpty()) return;
+        List<RuleViolation.Violation> violations = new ArrayList<>();
+        Validation<Object> validation = new Validation<>(entity, created, changes, violations);
+        FlushModeType flushMode = em.getFlushMode();
+        em.setFlushMode(FlushModeType.COMMIT);
+        try {
+            for (Listener validator : validators) validator.action().accept(validation);
+        } finally {
+            em.setFlushMode(flushMode);
+        }
+        if (!violations.isEmpty()) throw new RuleViolation(violations);
+    }
+
+    public void created(DataObject entity) {
+        List<Listener> now = LISTENERS.matching(entity.getClass(), Kind.CREATED, Phase.IN_TRANSACTION);
+        if (!now.isEmpty()) {
+            EntityCreated<DataObject> event = new EntityCreated<>(entity);
+            now.forEach(l -> l.action().accept(event));
+        }
         afterCommit(Kind.CREATED, entity, Changes.NONE);
     }
 
-    public void updated(Object entity, Changes changes) {
-        if (LISTENERS.wants(entity.getClass(), EntityUpdated.class)) LISTENERS.fire(new EntityUpdated<>(entity, changes));
-        afterCommit(Kind.UPDATED, entity, changes);
+    public void modified(DataObject entity, Changes changes) {
+        List<Listener> now = LISTENERS.matching(entity.getClass(), Kind.MODIFIED, Phase.IN_TRANSACTION);
+        if (!now.isEmpty()) {
+            EntityModified<DataObject> event = new EntityModified<>(entity, changes);
+            now.forEach(l -> l.action().accept(event));
+        }
+        afterCommit(Kind.MODIFIED, entity, changes);
     }
 
-    public void deleted(Object entity) {
-        if (LISTENERS.wants(entity.getClass(), EntityDeleted.class)) LISTENERS.fire(new EntityDeleted<>(entity));
+    public void deleted(DataObject entity) {
+        List<Listener> now = LISTENERS.matching(entity.getClass(), Kind.DELETED, Phase.IN_TRANSACTION);
+        if (!now.isEmpty()) {
+            EntityDeleted<DataObject> event = new EntityDeleted<>(entity);
+            now.forEach(l -> l.action().accept(event));
+        }
         afterCommit(Kind.DELETED, entity, Changes.NONE);
     }
 
@@ -90,30 +125,47 @@ public class EntityEvents {
         }
     }
 
-    @SuppressWarnings("unchecked")
-    private void afterCommit(Kind kind, Object entity, Changes changes) {
-        if (!LISTENERS.wants(entity.getClass(), EntityCommitted.class)) return;
-        EntityCommitted<Object> event = new EntityCommitted<>(kind, entity, changes);
+    /** Keeps the change for the handlers after the commit, if there are any. */
+    private void afterCommit(Kind kind, DataObject entity, Changes changes) {
+        List<Listener> later = new ArrayList<>(LISTENERS.matching(entity.getClass(), kind, Phase.AFTER_COMMIT));
+        later.addAll(LISTENERS.matching(entity.getClass(), kind, Phase.AFTER_COMMIT_ASYNC));
+        if (later.isEmpty()) return;
+        Committed<Object> change = new Committed<>(Committed.Kind.valueOf(kind.name()), entity.getClass(), entity.getId(), changes);
         if (transactions == null || transactions.getTransactionKey() == null) {
-            LISTENERS.fire(event);   // no transaction: committed already
+            Pending now = new Pending();   // no transaction: committed already
+            now.add(later, change);
+            now.afterCompletion(Status.STATUS_COMMITTED);
             return;
         }
-        List<EntityCommitted<?>> pending = (List<EntityCommitted<?>>) transactions.getResource(PENDING);
+        Pending pending = (Pending) transactions.getResource(PENDING);
         if (pending == null) {
-            List<EntityCommitted<?>> list = new ArrayList<>();
-            transactions.putResource(PENDING, list);
-            transactions.registerInterposedSynchronization(new Synchronization() {
-                @Override
-                public void beforeCompletion() {
-                }
-
-                @Override
-                public void afterCompletion(int status) {
-                    if (status == Status.STATUS_COMMITTED) list.forEach(LISTENERS::fire);
-                }
-            });
-            pending = list;
+            pending = new Pending();
+            transactions.putResource(PENDING, pending);
+            transactions.registerInterposedSynchronization(pending);
         }
-        pending.add(event);
+        pending.add(later, change);
+    }
+
+    /** The changes of a transaction, per handler after the commit: one per entity, its modifications merged. */
+    private static final class Pending implements Synchronization {
+
+        private final Map<Listener, Map<String, Committed<Object>>> changes = new LinkedHashMap<>();
+
+        void add(List<Listener> listeners, Committed<Object> change) {
+            for (Listener l : listeners) {
+                changes.computeIfAbsent(l, k -> new LinkedHashMap<>())
+                        .merge(change.kind() + " " + change.id(), change, Committed::then);
+            }
+        }
+
+        @Override
+        public void beforeCompletion() {
+        }
+
+        @Override
+        public void afterCompletion(int status) {
+            if (status != Status.STATUS_COMMITTED) return;
+            changes.forEach((l, byEntity) -> LISTENERS.deliver(l, List.copyOf(byEntity.values())));
+        }
     }
 }

@@ -12,7 +12,7 @@ import jakarta.ws.rs.core.MediaType;
 import java.util.List;
 import java.util.UUID;
 
-/** /api/committed?object=Wizard&amp;id=...: the last changes a listener of EntityCommitted saw, newest first. */
+/** /api/committed?object=Wizard&amp;id=...: the last changes a handler after the commit saw, newest first. */
 @Path("committed")
 @Produces(MediaType.APPLICATION_JSON)
 public class CommittedResource {

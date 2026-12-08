@@ -30,6 +30,18 @@ public record Changes(Map<String, Change> map) {
         return c == null ? null : c.after();
     }
 
+    /** These changes, then later ones of the same entity: the first value before, the last after. */
+    public Changes then(Changes later) {
+        Map<String, Change> merged = new LinkedHashMap<>(map);
+        later.map().forEach((name, c) -> {
+            Change first = map.get(name);
+            Object before = first == null ? c.before() : first.before();
+            if (Objects.equals(before, c.after())) merged.remove(name);
+            else merged.put(name, new Change(before, c.after()));
+        });
+        return new Changes(Collections.unmodifiableMap(merged));
+    }
+
     /** The attributes whose value differs between two snapshots of the same entity. */
     public static Changes between(Map<String, Object> before, Map<String, Object> after) {
         Map<String, Change> map = new LinkedHashMap<>();

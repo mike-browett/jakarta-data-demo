@@ -115,5 +115,5 @@ DELETE {{api}}/spells/{{spell}}
 ### A wizard: its spell links go first, then the wizard
 DELETE {{api}}/wizards/{{wizard}}
 
-### What committed (listeners of EntityCommitted), newest first
+### What committed (a handler after the commit), newest first
 GET {{api}}/committed?object=Wizard

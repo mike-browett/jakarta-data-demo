@@ -1,10 +1,9 @@
 package com.aixpertsoft.hogwarts.rules;
 
 import com.aixpertsoft.jakartadata.core.DataObject;
-import com.aixpertsoft.jakartadata.core.events.EntityCommitted;
-import com.aixpertsoft.jakartadata.core.events.EntityListenerRegistrar;
+import com.aixpertsoft.jakartadata.core.events.Committed;
 import com.aixpertsoft.jakartadata.core.events.EntityListeners;
-import com.aixpertsoft.jakartadata.core.events.EntityListeners.Delivery;
+import com.aixpertsoft.jakartadata.core.events.ListenerRegistree;
 
 import jakarta.enterprise.context.ApplicationScoped;
 
@@ -17,11 +16,11 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * The last committed changes of every object, in memory, for GET /api/committed: shows that a listener of
- * EntityCommitted sees what committed, and nothing of what rolled back. Synchronous: in the committing thread.
+ * The last committed changes of every object, in memory, for GET /api/committed: shows that a handler after
+ * the commit sees what committed, and nothing of what rolled back. Synchronous: in the committing thread.
  */
 @ApplicationScoped
-public class CommittedLog implements EntityListenerRegistrar {
+public class CommittedLog implements ListenerRegistree {
 
     private static final int SIZE = 200;
 
@@ -33,18 +32,20 @@ public class CommittedLog implements EntityListenerRegistrar {
 
     @Override
     public void register(EntityListeners listeners) {
-        listeners.onCommitted(DataObject.class, "committedLog", Delivery.SYNC, this::add);
+        listeners.on(DataObject.class).afterCommit().any("committedLog", this::add);
     }
 
-    private synchronized void add(EntityCommitted<DataObject> e) {
-        Map<String, Map<String, Object>> changes = new LinkedHashMap<>();
-        e.changes().map().forEach((name, c) -> {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("before", c.before());
-            m.put("after", c.after());
-            changes.put(name, m);
-        });
-        entries.addFirst(new Entry(Instant.now(), e.kind().name(), e.entity().getClass().getSimpleName(), e.entity().getId(), changes));
+    private synchronized void add(List<Committed<DataObject>> committed) {
+        for (Committed<DataObject> c : committed) {
+            Map<String, Map<String, Object>> changes = new LinkedHashMap<>();
+            c.changes().map().forEach((name, change) -> {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("before", change.before());
+                m.put("after", change.after());
+                changes.put(name, m);
+            });
+            entries.addFirst(new Entry(Instant.now(), c.kind().name(), c.type().getSimpleName(), c.id(), changes));
+        }
         while (entries.size() > SIZE) entries.removeLast();
     }
 

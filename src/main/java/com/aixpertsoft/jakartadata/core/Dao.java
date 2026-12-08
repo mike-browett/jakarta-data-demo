@@ -25,9 +25,10 @@ import java.util.function.Consumer;
  * loading, dirty checking, one persistence context per transaction. The queries are JPQL, named in the generated
  * XxxQueries (checked at compile time), or criteria for what is given at run time (the order of a page).
  *
- * <p>Every write flushes at once, then fires the entity events ({@link EntityEvents}): {@code EntityCreated},
- * {@code EntityUpdated} (with what changed) and {@code EntityDeleted} in the transaction, their listeners' exceptions
- * from this call; {@code EntityCommitted} after the commit. Only writes made through the DAO fire events: a change of
+ * <p>Before an insert or an update, the validators run ({@link EntityEvents#validate}): broken rules are a
+ * {@link RuleViolation}. Every write flushes at once, then fires the entity events: {@code EntityCreated},
+ * {@code EntityModified} (with what changed) and {@code EntityDeleted} in the transaction, their handlers' exceptions
+ * from this call; the handlers after the commit get the changes once it has committed. Only writes made through the DAO fire events: a change of
  * a managed entity flushed by dirty checking alone does not. The hooks {@link #beforeInsert}, {@link #beforeUpdate}
  * and {@link #beforeDelete} are for what has to happen before the write (a "before" handler, a delete rule).
  *
@@ -82,6 +83,7 @@ public abstract class Dao<T extends DataObject> {
 
     public T insert(T entity) {
         beforeInsert(entity);
+        events.validate(em, entity, true, Changes.NONE);
         em.persist(entity);
         em.flush();
         events.created(entity);
@@ -92,6 +94,7 @@ public abstract class Dao<T extends DataObject> {
     public List<T> insertAll(List<T> entities) {
         for (T entity : entities) {
             beforeInsert(entity);
+            events.validate(em, entity, true, Changes.NONE);
             em.persist(entity);
         }
         em.flush();
@@ -102,7 +105,7 @@ public abstract class Dao<T extends DataObject> {
     /**
      * Reads the object, checks the changeCount the client read (optimistic locking: a stale one is a 409), applies the
      * change to the managed entity and flushes: dirty checking writes what changed. The values before the change are
-     * kept only if a listener wants them.
+     * kept only if a validator or a handler wants them.
      */
     public T update(UUID id, long changeCount, Consumer<? super T> change) {
         T entity = find(id);
@@ -112,8 +115,10 @@ public abstract class Dao<T extends DataObject> {
         Map<String, Object> before = events.wantsChanges(entity) ? events.snapshot(em, entity) : null;
         change.accept(entity);
         beforeUpdate(entity);
+        Changes changes = before == null ? Changes.NONE : Changes.between(before, events.snapshot(em, entity));
+        events.validate(em, entity, false, changes);
         em.flush();
-        events.updated(entity, before == null ? Changes.NONE : Changes.between(before, events.snapshot(em, entity)));
+        events.modified(entity, changes);
         return entity;
     }
 
@@ -128,11 +133,11 @@ public abstract class Dao<T extends DataObject> {
         events.deleted(entity);
     }
 
-    /** Before the insert: tidy up, set defaults. Validations are listeners of EntityCreated. */
+    /** Before the insert, before the validators: tidy up, set defaults. */
     protected void beforeInsert(T entity) {
     }
 
-    /** Before the update is written (the change is applied). Validations are listeners of EntityUpdated. */
+    /** Before the update is written (the change is applied), before the validators. */
     protected void beforeUpdate(T entity) {
     }
 

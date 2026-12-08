@@ -874,7 +874,7 @@
           ]
         },
         {
-          "name": "Rule subjectRequired (professor): the entity Bean Validation comes first",
+          "name": "Rule subjectRequired (professor): the validators come before the entity's Bean Validation",
           "request": {
             "method": "POST",
             "header": [
@@ -910,8 +910,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"problem invalid\", () => pm.expect(pm.response.json().code).to.eql(\"invalid\"));"
+                  "pm.test(\"status 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"problem subjectRequired\", () => pm.expect(pm.response.json().code).to.eql(\"subjectRequired\"));"
                 ]
               }
             }
@@ -1632,7 +1632,7 @@
     },
     {
       "name": "Entity events",
-      "description": "Listeners registered at start-up: EntityCreated/Updated in the transaction (rules, 422 rolls back), EntityCommitted after the commit (GET /committed).",
+      "description": "Validators (before the write: all the violations together, 422, rollback) and handlers of EntityCreated/EntityModified/EntityDeleted, registered by annotations or in code (ListenerRegistree); handlers after the commit get the changes of the transaction (GET /committed).",
       "item": [
         {
           "name": "Spells for the test",
@@ -2097,6 +2097,48 @@
           ]
         },
         {
+          "name": "Two rules broken at once: both violations",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/wizards",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wizards"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Two rules {{runId}}\",\n  \"yearOfBirth\": 1990,\n  \"enrolledOn\": \"2099-09-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"both violations\", () => pm.expect(pm.response.json().violations.map(v => v.code)).to.eql([\"enrolledNotInFuture\", \"houseWhenEnrolled\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Committed: created, renamed, not the refused update",
           "request": {
             "method": "GET",
@@ -2129,7 +2171,7 @@
                 "exec": [
                   "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
                   "const e = pm.response.json();",
-                  "pm.test(\"CREATED then one UPDATED (newest first)\", () => pm.expect(e.map(x => x.kind)).to.eql([\"UPDATED\", \"CREATED\"]));",
+                  "pm.test(\"CREATED then one MODIFIED (newest first)\", () => pm.expect(e.map(x => x.kind)).to.eql([\"MODIFIED\", \"CREATED\"]));",
                   "pm.test(\"the name before and after\", () => {",
                   "    pm.expect(e[0].changes.name.before).to.eql(\"Events \" + pm.collectionVariables.get(\"runId\"));",
                   "    pm.expect(e[0].changes.name.after).to.eql(\"Renamed \" + pm.collectionVariables.get(\"runId\"));",

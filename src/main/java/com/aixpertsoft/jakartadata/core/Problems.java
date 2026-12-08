@@ -25,7 +25,10 @@ public class Problems implements ExceptionMapper<RuntimeException> {
             return problem(r.getStatus(), "http" + r.getStatus(), e.getMessage());
         }
         if (findCause(e, NotFound.class) instanceof NotFound n) return problem(404, "notFound", n.getMessage());
-        if (findCause(e, RuleViolation.class) instanceof RuleViolation v) return problem(422, v.code(), v.getMessage());
+        if (findCause(e, RuleViolation.class) instanceof RuleViolation v) {
+            return Response.status(422).type(MediaType.APPLICATION_JSON)
+                    .entity(new Problem(422, v.code(), v.getMessage(), v.violations())).build();
+        }
         if (findCause(e, Conflict.class) instanceof Conflict c) return problem(409, c.code(), c.getMessage());
         if (findCause(e, OptimisticLockException.class) != null) {
             return problem(409, "staleChangeCount", "Changed meanwhile by somebody else: read it again");
