@@ -1,39 +1,23 @@
 package com.aixpertsoft.hogwarts.entity.base;
 
+import com.aixpertsoft.jakartadata.core.DataObject;
 import com.aixpertsoft.hogwarts.entity.SpellCategory;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
 import jakarta.persistence.MappedSuperclass;
 import jakarta.persistence.SequenceGenerator;
-import jakarta.persistence.Version;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
-
-import java.time.Instant;
-import java.util.UUID;
 
 /** GENERATED (generation gap): the columns of a spell; {@link com.aixpertsoft.hogwarts.entity.Spell Spell} is the entity. */
 @MappedSuperclass
-public abstract class SpellBase {
-
-    @Id
-    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "spell_seq")
-    @SequenceGenerator(name = "spell_seq", sequenceName = "spell_seq", allocationSize = 50)
-    @Column(name = "objnr")
-    private Long objNr;
-
-    @Column(nullable = false, unique = true, updatable = false)
-    private UUID id = UUID.randomUUID();
+@SequenceGenerator(sequenceName = "spell_seq", allocationSize = 50)
+public abstract class SpellBase extends DataObject {
 
     @NotBlank
     @Size(max = 80)
@@ -62,21 +46,6 @@ public abstract class SpellBase {
     @Column(name = "taught_in_year", nullable = false)
     private int taughtInYear = 1;
 
-    @CreationTimestamp
-    @Column(name = "creation_date", updatable = false)
-    private Instant creationDate;
-
-    @UpdateTimestamp
-    @Column(name = "modification_date")
-    private Instant modificationDate;
-
-    @Version
-    @Column(name = "change_count", nullable = false)
-    private long changeCount;
-
-    public Long getObjNr() { return objNr; }
-    public UUID getId() { return id; }
-    public void setId(UUID id) { this.id = id; }
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
     public String getIncantation() { return incantation; }
@@ -89,8 +58,4 @@ public abstract class SpellBase {
     public void setDifficulty(Integer difficulty) { this.difficulty = difficulty; }
     public int getTaughtInYear() { return taughtInYear; }
     public void setTaughtInYear(int taughtInYear) { this.taughtInYear = taughtInYear; }
-    public Instant getCreationDate() { return creationDate; }
-    public Instant getModificationDate() { return modificationDate; }
-    public long getChangeCount() { return changeCount; }
-    public void setChangeCount(long changeCount) { this.changeCount = changeCount; }
 }

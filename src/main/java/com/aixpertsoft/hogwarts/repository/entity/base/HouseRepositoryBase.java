@@ -1,4 +1,4 @@
-package com.aixpertsoft.hogwarts.repository.base;
+package com.aixpertsoft.hogwarts.repository.entity.base;
 
 import com.aixpertsoft.hogwarts.entity.House;
 
@@ -14,7 +14,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * GENERATED (generation gap): what every object's repository has. {@link com.aixpertsoft.hogwarts.repository.HouseRepository HouseRepository} is the repository and ours.
+ * GENERATED (generation gap): what every object's repository has. {@link com.aixpertsoft.hogwarts.repository.entity.HouseRepository HouseRepository} is the repository and ours.
  *
  * <p>CrudRepository brings insert, update, save, delete, findById (by the primary key objNr), findAll. The API key is
  * the UUID {@code id}: found with {@code @Find}, whose parameter names are attribute names.

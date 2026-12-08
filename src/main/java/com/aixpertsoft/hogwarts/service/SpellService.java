@@ -1,8 +1,8 @@
 package com.aixpertsoft.hogwarts.service;
 
 import com.aixpertsoft.hogwarts.entity.Spell;
-import com.aixpertsoft.hogwarts.repository.SpellRepository;
-import com.aixpertsoft.hogwarts.repository.WizardSpellRepository;
+import com.aixpertsoft.hogwarts.repository.entity.SpellRepository;
+import com.aixpertsoft.hogwarts.repository.entity.WizardSpellRepository;
 import com.aixpertsoft.jakartadata.core.Conflict;
 import com.aixpertsoft.jakartadata.core.NotFound;
 import com.aixpertsoft.jakartadata.core.RuleViolation;

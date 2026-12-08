@@ -1,5 +1,9 @@
 package com.aixpertsoft.hogwarts.repository.views;
 
+import com.aixpertsoft.hogwarts.repository.views.dto.HouseRoster;
+import com.aixpertsoft.hogwarts.repository.views.dto.SpellBookEntry;
+import com.aixpertsoft.hogwarts.repository.views.dto.WizardOverview;
+
 import jakarta.data.page.Page;
 import jakarta.data.page.PageRequest;
 import jakarta.data.repository.Query;

@@ -1,6 +1,6 @@
 package com.aixpertsoft.hogwarts.rest;
 
-import com.aixpertsoft.hogwarts.repository.ProfessorRepository;
+import com.aixpertsoft.hogwarts.repository.entity.ProfessorRepository;
 import com.aixpertsoft.hogwarts.rest.dto.WizardDto;
 
 import jakarta.inject.Inject;

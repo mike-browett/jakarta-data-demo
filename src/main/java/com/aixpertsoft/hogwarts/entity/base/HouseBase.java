@@ -1,16 +1,12 @@
 package com.aixpertsoft.hogwarts.entity.base;
 
+import com.aixpertsoft.jakartadata.core.DataObject;
+
 import jakarta.persistence.Column;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
 import jakarta.persistence.MappedSuperclass;
 import jakarta.persistence.SequenceGenerator;
-import jakarta.persistence.Version;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
-
-import java.util.UUID;
 
 /**
  * GENERATED (generation gap): the columns of a house. {@link com.aixpertsoft.hogwarts.entity.House House} is the entity and ours; this class would be
@@ -20,16 +16,8 @@ import java.util.UUID;
  * ({@code id}), unique.
  */
 @MappedSuperclass
-public abstract class HouseBase {
-
-    @Id
-    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "house_seq")
-    @SequenceGenerator(name = "house_seq", sequenceName = "house_seq", allocationSize = 50)
-    @Column(name = "objnr")
-    private Long objNr;
-
-    @Column(nullable = false, unique = true, updatable = false)
-    private UUID id = UUID.randomUUID();
+@SequenceGenerator(sequenceName = "house_seq", allocationSize = 50)
+public abstract class HouseBase extends DataObject {
 
     @NotBlank
     @Size(max = 40)
@@ -53,13 +41,6 @@ public abstract class HouseBase {
     @Column(length = 80)
     private String ghost;
 
-    @Version
-    @Column(name = "change_count", nullable = false)
-    private long changeCount;
-
-    public Long getObjNr() { return objNr; }
-    public UUID getId() { return id; }
-    public void setId(UUID id) { this.id = id; }
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
     public String getFounder() { return founder; }
@@ -70,6 +51,4 @@ public abstract class HouseBase {
     public void setColors(String colors) { this.colors = colors; }
     public String getGhost() { return ghost; }
     public void setGhost(String ghost) { this.ghost = ghost; }
-    public long getChangeCount() { return changeCount; }
-    public void setChangeCount(long changeCount) { this.changeCount = changeCount; }
 }

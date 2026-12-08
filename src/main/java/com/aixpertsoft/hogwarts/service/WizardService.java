@@ -4,9 +4,9 @@ import com.aixpertsoft.hogwarts.entity.Professor;
 import com.aixpertsoft.hogwarts.entity.SchoolStatus;
 import com.aixpertsoft.hogwarts.entity.Wizard;
 import com.aixpertsoft.hogwarts.entity.WizardSpell;
-import com.aixpertsoft.hogwarts.repository.SpellRepository;
-import com.aixpertsoft.hogwarts.repository.WizardRepository;
-import com.aixpertsoft.hogwarts.repository.WizardSpellRepository;
+import com.aixpertsoft.hogwarts.repository.entity.SpellRepository;
+import com.aixpertsoft.hogwarts.repository.entity.WizardRepository;
+import com.aixpertsoft.hogwarts.repository.entity.WizardSpellRepository;
 import com.aixpertsoft.jakartadata.core.NotFound;
 import com.aixpertsoft.jakartadata.core.RuleViolation;
 

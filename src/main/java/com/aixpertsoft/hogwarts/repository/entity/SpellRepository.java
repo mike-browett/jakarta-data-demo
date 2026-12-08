@@ -1,7 +1,7 @@
-package com.aixpertsoft.hogwarts.repository;
+package com.aixpertsoft.hogwarts.repository.entity;
 
 import com.aixpertsoft.hogwarts.entity.SpellCategory;
-import com.aixpertsoft.hogwarts.repository.base.SpellRepositoryBase;
+import com.aixpertsoft.hogwarts.repository.entity.base.SpellRepositoryBase;
 
 import jakarta.data.repository.Query;
 import jakarta.data.repository.Repository;

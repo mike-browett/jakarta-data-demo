@@ -8,10 +8,10 @@ import com.aixpertsoft.hogwarts.entity.SpellCategory;
 import com.aixpertsoft.hogwarts.entity.Wand;
 import com.aixpertsoft.hogwarts.entity.Wizard;
 import com.aixpertsoft.hogwarts.entity.WizardSpell;
-import com.aixpertsoft.hogwarts.repository.HouseRepository;
-import com.aixpertsoft.hogwarts.repository.SpellRepository;
-import com.aixpertsoft.hogwarts.repository.WizardRepository;
-import com.aixpertsoft.hogwarts.repository.WizardSpellRepository;
+import com.aixpertsoft.hogwarts.repository.entity.HouseRepository;
+import com.aixpertsoft.hogwarts.repository.entity.SpellRepository;
+import com.aixpertsoft.hogwarts.repository.entity.WizardRepository;
+import com.aixpertsoft.hogwarts.repository.entity.WizardSpellRepository;
 
 import jakarta.enterprise.context.Dependent;
 import jakarta.enterprise.context.control.ActivateRequestContext;

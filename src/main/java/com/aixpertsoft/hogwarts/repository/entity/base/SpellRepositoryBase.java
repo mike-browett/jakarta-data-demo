@@ -1,4 +1,4 @@
-package com.aixpertsoft.hogwarts.repository.base;
+package com.aixpertsoft.hogwarts.repository.entity.base;
 
 import com.aixpertsoft.hogwarts.entity.Spell;
 import com.aixpertsoft.hogwarts.entity.SpellCategory;
@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** GENERATED (generation gap): the spells' repository methods; {@link com.aixpertsoft.hogwarts.repository.SpellRepository SpellRepository} is ours. */
+/** GENERATED (generation gap): the spells' repository methods; {@link com.aixpertsoft.hogwarts.repository.entity.SpellRepository SpellRepository} is ours. */
 public interface SpellRepositoryBase extends CrudRepository<Spell, Long> {
 
     @Find

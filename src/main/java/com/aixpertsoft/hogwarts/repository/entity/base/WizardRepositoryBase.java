@@ -1,4 +1,4 @@
-package com.aixpertsoft.hogwarts.repository.base;
+package com.aixpertsoft.hogwarts.repository.entity.base;
 
 import com.aixpertsoft.hogwarts.entity.Wizard;
 import com.aixpertsoft.hogwarts.entity.dto.MemberRow;
@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** GENERATED (generation gap): the wizards' repository methods; {@link com.aixpertsoft.hogwarts.repository.WizardRepository WizardRepository} is ours. Professors included. */
+/** GENERATED (generation gap): the wizards' repository methods; {@link com.aixpertsoft.hogwarts.repository.entity.WizardRepository WizardRepository} is ours. Professors included. */
 public interface WizardRepositoryBase extends CrudRepository<Wizard, Long> {
 
     @Find

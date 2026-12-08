@@ -19,11 +19,11 @@ A reduced Hogwarts: `House`, `Wizard`, `Professor` (a wizard), `Spell`.
 
 | | |
 |---|---|
-| **Entities, generation gap** | `entity.base.XxxBase` (`@MappedSuperclass`, what a generator would write) and `entity.Xxx extends XxxBase` (`@Entity`, ours). Keys as in our models: the primary key `objNr` (sequence `<table>_seq`, allocation 50), the API key `id` (UUID), the version `changeCount`. Inheritance: `Professor extends Wizard` (one table, discriminator `type`). JSON columns: `Wand` (a record) and `trunk` (free extra fields). |
+| **Entities, generation gap** | `entity.base.XxxBase` (`@MappedSuperclass`, what a generator would write) and `entity.Xxx extends XxxBase` (`@Entity`, ours). The standard attributes are in `core.DataObject`, which every `XxxBase` extends: the primary key `objNr` (sequence `<table>_seq`, allocation 50, declared on `XxxBase`), the API key `id` (UUID), the version `changeCount`, `creationDate` and `modificationDate`. Inheritance: `Professor extends Wizard` (one table, discriminator `type`). JSON columns: `Wand` (a record) and `trunk` (free extra fields). |
 | **Repositories** | One `CrudRepository` per entity, also in two layers: `XxxRepositoryBase` (generated) and `@Repository XxxRepository extends XxxRepositoryBase` (ours, for hand-written queries). Hibernate writes the implementations at compile time (`build/generated/sources/annotationProcessor/.../XxxRepository_.java`): look at them. |
 | **Queries** | `@Find` (by parameter names), `@Query` (JDQL/HQL), `@OrderBy`, `Order`/`Sort` at run time, `@Delete`, bulk `update`. |
 | **Paging** | Offset paging (`Page`, with or without the total) and cursor paging (`CursoredPage`, `/api/wizards/cursor`). Sorting from `?sort=name,-yearOfBirth`, checked against a list of allowed fields. |
-| **Views** | Flat records filled by `@Query` (`select new` is implicit): `repository.views.HogwartsViews` (a repository without an entity), the records next to it. |
+| **Views** | Flat records filled by `@Query` (`select new` is implicit): `repository.views.HogwartsViews` (a repository without an entity), its records in `repository.views.dto`. |
 | **Relations of a page of parents** | `?include=spells` on a page of wizards, `?include=casters` on spells, `?include=members` on houses: one query per relation for the whole page (`where ws.wizard.id in :wizardIds`), grouped by parent in Java. A page of wizards with their spells = 3 statements (count, page, spells), whatever the page size. |
 | **Behaviour** | Handlers, validations and delete rules in `@Transactional` services (`service/`): rule violations → 422, delete restrictions → 409, stale `changeCount` → 409. Bean Validation on inputs and entities → 400. |
 | **REST** | JAX-RS under `/api`. `GET /api` lists the endpoints. |
@@ -67,15 +67,17 @@ Errors come as `{"status":409,"code":"staleChangeCount","message":"..."}`.
 
 ```
 src/main/java/com/aixpertsoft/jakartadata/core/
-                paging and sorting (Paging), relations of a page (Rows), errors (RuleViolation, Conflict,
+                the standard attributes of an object (DataObject), paging and sorting (Paging), relations of a page (Rows), errors (RuleViolation, Conflict,
                 NotFound) and their mapping to HTTP (Problem, Problems, Violations): no model in it
 src/main/java/com/aixpertsoft/hogwarts/
   entity/       the entities (ours), enums, the Wand record
     base/       XxxBase: the columns (generated)
     dto/        the rows of relations read for many parents (MemberRow, KnownSpellRow, CasterRow)
-  repository/   XxxRepository (ours)
-    base/       XxxRepositoryBase (generated)
-    views/      HogwartsViews and the records of its views
+  repository/
+    entity/     XxxRepository (ours)
+      base/     XxxRepositoryBase (generated)
+    views/      HogwartsViews (the views)
+      dto/      the records of the views (WizardOverview, SpellBookEntry, HouseRoster)
   service/      behaviour: rules, handlers, delete rules
   rest/         JAX-RS resources
     dto/        the JSON of the API: XxxDto (out), XxxInput (in)

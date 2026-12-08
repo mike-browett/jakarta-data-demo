@@ -1,4 +1,4 @@
-package com.aixpertsoft.hogwarts.repository.views;
+package com.aixpertsoft.hogwarts.repository.views.dto;
 
 import com.aixpertsoft.hogwarts.entity.SpellCategory;
 

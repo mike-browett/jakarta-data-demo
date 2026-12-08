@@ -1,8 +1,8 @@
 package com.aixpertsoft.hogwarts.service;
 
 import com.aixpertsoft.hogwarts.entity.House;
-import com.aixpertsoft.hogwarts.repository.HouseRepository;
-import com.aixpertsoft.hogwarts.repository.WizardRepository;
+import com.aixpertsoft.hogwarts.repository.entity.HouseRepository;
+import com.aixpertsoft.hogwarts.repository.entity.WizardRepository;
 import com.aixpertsoft.jakartadata.core.Conflict;
 import com.aixpertsoft.jakartadata.core.NotFound;
 

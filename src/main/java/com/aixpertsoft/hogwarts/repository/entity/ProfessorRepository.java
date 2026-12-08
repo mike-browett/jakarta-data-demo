@@ -1,4 +1,4 @@
-package com.aixpertsoft.hogwarts.repository;
+package com.aixpertsoft.hogwarts.repository.entity;
 
 import com.aixpertsoft.hogwarts.entity.Professor;
 

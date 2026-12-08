@@ -37,6 +37,7 @@ Three things to know before going further:
 | One jar per model, overlay merged into the base | yes | Not Jakarta Data's concern: the generator writes the merged entities and repositories, as today. |
 | Binary compatibility (add, never change) | yes, to check | Repositories are interfaces: adding a method is compatible for callers. The `XxxRepository_` classes are generated, callers never name them. `compareJars` would see them as ordinary classes. |
 | Attribute names passthrough (PascalCase) | open | The demo uses camelCase fields. `@Find` matches parameter names to fields (`byName(String name)`): a field `Name` needs a parameter `Name` or `@By("Name")`. To try. |
+| Standard attributes in a base class | yes | `core.DataObject` (`@MappedSuperclass`): `objNr`, `id`, `changeCount`, `creationDate`, `modificationDate`. Each table keeps its own sequence: `@GeneratedValue` without a generator name in `DataObject`, an unnamed `@SequenceGenerator(sequenceName = "house_seq", allocationSize = 50)` on `HouseBase` (JPA 3.2). Checked: `house_seq`, `magical_person_seq`, `spell_seq`, `wizard_spell_seq`, each table numbered by its own. Limit: an object with another primary key or API key does not extend it. |
 | Generated code | yes | `hibernate-processor` (annotation processor) writes `XxxRepository_` and the static metamodel (`_Xxx`, also `_XxxRepositoryBase`). Readable, checked at compile time: an invalid query breaks the build. |
 
 ### Keys and attributes

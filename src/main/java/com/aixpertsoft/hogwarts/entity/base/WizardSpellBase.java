@@ -1,13 +1,11 @@
 package com.aixpertsoft.hogwarts.entity.base;
 
+import com.aixpertsoft.jakartadata.core.DataObject;
 import com.aixpertsoft.hogwarts.entity.Spell;
 import com.aixpertsoft.hogwarts.entity.Wizard;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.MappedSuperclass;
@@ -23,13 +21,8 @@ import java.time.LocalDate;
  * own (level, favourite); {@link com.aixpertsoft.hogwarts.entity.WizardSpell WizardSpell} is the entity.
  */
 @MappedSuperclass
-public abstract class WizardSpellBase {
-
-    @Id
-    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "wizard_spell_seq")
-    @SequenceGenerator(name = "wizard_spell_seq", sequenceName = "wizard_spell_seq", allocationSize = 50)
-    @Column(name = "objnr")
-    private Long objNr;
+@SequenceGenerator(sequenceName = "wizard_spell_seq", allocationSize = 50)
+public abstract class WizardSpellBase extends DataObject {
 
     @NotNull
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
@@ -53,7 +46,6 @@ public abstract class WizardSpellBase {
     @Column(name = "acquired_on", nullable = false)
     private LocalDate acquiredOn = LocalDate.now();
 
-    public Long getObjNr() { return objNr; }
     public Wizard getWizard() { return wizard; }
     public void setWizard(Wizard wizard) { this.wizard = wizard; }
     public Spell getSpell() { return spell; }
