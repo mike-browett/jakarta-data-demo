@@ -56,6 +56,14 @@
     {
       "key": "eventsWizard",
       "value": ""
+    },
+    {
+      "key": "harry",
+      "value": ""
+    },
+    {
+      "key": "levitation",
+      "value": ""
     }
   ],
   "item": [
@@ -346,9 +354,10 @@
                 "exec": [
                   "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
                   "const p = pm.response.json();",
+                  "pm.collectionVariables.set(\"harry\", p.items.find(w => w.name === \"Harry Potter\").id);",
                   "pm.test(\"every wizard has a spells list\", () => p.items.forEach(w => pm.expect(w.spells).to.be.an(\"array\")));",
-                  "pm.test(\"rows belong to their wizard\", () => p.items.forEach(w => w.spells.forEach(s => pm.expect(s.wizardId).to.eql(w.id))));",
-                  "pm.test(\"Harry Potter knows 3 spells\", () => pm.expect(p.items.find(w => w.name === \"Harry Potter\").spells.length).to.eql(3));"
+                  "pm.test(\"a spell: the link's fields and the spell itself\", () => p.items.flatMap(w => w.spells).forEach(s => { pm.expect(s.level).to.be.a(\"number\"); pm.expect(s.spell.incantation).to.be.a(\"string\"); pm.expect(s.spell.difficulty).to.be.a(\"number\"); }));",
+                  "pm.test(\"Harry Potter knows 3 spells, the favourite first\", () => { const h = p.items.find(w => w.name === \"Harry Potter\").spells; pm.expect(h.length).to.eql(3); pm.expect(h[0].favourite).to.be.true; });"
                 ]
               }
             }
@@ -387,7 +396,7 @@
                 "exec": [
                   "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
                   "const p = pm.response.json();",
-                  "pm.test(\"members grouped by house\", () => p.items.forEach(h => h.members.forEach(m => pm.expect(m.houseId).to.eql(h.id))));"
+                  "pm.test(\"members grouped by house, whole wizards\", () => p.items.forEach(h => h.members.forEach(m => { pm.expect(m.house).to.eql(h.id); pm.expect(m.yearOfBirth).to.be.a(\"number\"); })));"
                 ]
               }
             }
@@ -426,19 +435,22 @@
                 "exec": [
                   "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
                   "const p = pm.response.json();",
-                  "pm.test(\"Levitation Charm has 3 casters\", () => pm.expect(p.items.find(s => s.name === \"Levitation Charm\").casters.length).to.eql(3));"
+                  "pm.collectionVariables.set(\"levitation\", p.items.find(s => s.name === \"Levitation Charm\").id);",
+                  "const casters = p.items.find(s => s.name === \"Levitation Charm\").casters;",
+                  "pm.test(\"Levitation Charm has 3 casters\", () => pm.expect(casters.length).to.eql(3));",
+                  "pm.test(\"a caster: the link's fields and the wizard itself, the best first\", () => { pm.expect(casters[0].wizard.name).to.be.a(\"string\"); pm.expect(casters.map(x => x.level)).to.eql(casters.map(x => x.level).sort((a, b) => b - a)); });"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Members of one house",
+          "name": "Members of one house: a page, sorted",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/houses/{{gryffindor}}/members",
+              "raw": "{{baseUrl}}/houses/{{gryffindor}}/members?size=5&sort=-yearOfBirth",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -447,7 +459,16 @@
                 "{{gryffindor}}",
                 "members"
               ],
-              "query": []
+              "query": [
+                {
+                  "key": "size",
+                  "value": "5"
+                },
+                {
+                  "key": "sort",
+                  "value": "-yearOfBirth"
+                }
+              ]
             }
           },
           "event": [
@@ -457,7 +478,123 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"members of Gryffindor\", () => pm.response.json().forEach(m => pm.expect(m.houseId).to.eql(pm.collectionVariables.get(\"gryffindor\"))));"
+                  "const p = pm.response.json();",
+                  "pm.test(\"a page\", () => { pm.expect(p.size).to.eql(5); pm.expect(p.items.length).to.be.at.most(5); pm.expect(p.totalElements).to.be.above(5); });",
+                  "pm.test(\"members of Gryffindor\", () => p.items.forEach(m => pm.expect(m.house).to.eql(pm.collectionVariables.get(\"gryffindor\"))));",
+                  "pm.test(\"sorted by yearOfBirth, descending\", () => { const y = p.items.map(m => m.yearOfBirth).filter(y => y != null); pm.expect(y).to.eql([...y].sort((a, b) => b - a)); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Spells of one wizard: a page, sorted by the spell's name",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/wizards/{{harry}}/spells?sort=spell.name",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wizards",
+                "{{harry}}",
+                "spells"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "spell.name"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const p = pm.response.json();",
+                  "pm.test(\"3 spells, by name\", () => { const n = p.items.map(s => s.spell.name); pm.expect(p.totalElements).to.eql(3); pm.expect(n).to.eql([...n].sort()); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Casters of one spell: a page, sorted by the wizard's name",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/spells/{{levitation}}/casters?size=2&sort=wizard.name",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "spells",
+                "{{levitation}}",
+                "casters"
+              ],
+              "query": [
+                {
+                  "key": "size",
+                  "value": "2"
+                },
+                {
+                  "key": "sort",
+                  "value": "wizard.name"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const p = pm.response.json();",
+                  "pm.test(\"2 of 3, by name\", () => { const n = p.items.map(c => c.wizard.name); pm.expect(p.totalElements).to.eql(3); pm.expect(n.length).to.eql(2); pm.expect(n).to.eql([...n].sort()); pm.expect(p.hasNext).to.be.true; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sorting a relation by a field that is not allowed: 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/wizards/{{harry}}/spells?sort=spell.inventor",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wizards",
+                "{{harry}}",
+                "spells"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "spell.inventor"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));"
                 ]
               }
             }
@@ -1007,8 +1144,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
-                  "const row = pm.response.json().find(r => r.spellId === pm.collectionVariables.get(\"alohomora\"));",
-                  "pm.test(\"link with its fields\", () => { pm.expect(row.level).to.eql(3); pm.expect(row.favourite).to.be.true; pm.expect(row.acquiredOn).to.eql(\"1992-03-01\"); });"
+                  "const row = pm.response.json().find(r => r.spell.id === pm.collectionVariables.get(\"alohomora\"));",
+                  "pm.test(\"link with its fields, and the spell\", () => { pm.expect(row.level).to.eql(3); pm.expect(row.favourite).to.be.true; pm.expect(row.acquiredOn).to.eql(\"1992-03-01\"); pm.expect(row.spell.incantation).to.eql(\"Alohomora\"); });"
                 ]
               }
             }
@@ -1053,7 +1190,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
-                  "const rows = pm.response.json().filter(r => r.spellId === pm.collectionVariables.get(\"alohomora\"));",
+                  "const rows = pm.response.json().filter(r => r.spell.id === pm.collectionVariables.get(\"alohomora\"));",
                   "pm.test(\"one link, level 5, acquiredOn kept\", () => { pm.expect(rows.length).to.eql(1); pm.expect(rows[0].level).to.eql(5); pm.expect(rows[0].acquiredOn).to.eql(\"1992-03-01\"); });"
                 ]
               }
@@ -1129,7 +1266,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"knows Alohomora\", () => pm.expect(pm.response.json().spells.map(s => s.spell)).to.include(\"Alohomora\"));"
+                  "pm.test(\"knows Alohomora\", () => pm.expect(pm.response.json().spells.map(s => s.spell.name)).to.include(\"Alohomora\"));"
                 ]
               }
             }

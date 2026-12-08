@@ -1,6 +1,10 @@
 package com.aixpertsoft.jakartadata.core;
 
 import jakarta.persistence.TypedQuery;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.From;
+import jakarta.persistence.criteria.Order;
+import jakarta.persistence.criteria.Path;
 import jakarta.persistence.metamodel.SingularAttribute;
 import jakarta.ws.rs.BadRequestException;
 
@@ -11,7 +15,7 @@ import java.util.function.Function;
 
 /**
  * Paging and sorting from the query string: {@code page} (from 1), {@code size} (1..100, default 20) and
- * {@code sort=name,-yearOfBirth} (attribute names, "-" for descending). The names are checked against a list: an
+ * {@code sort=name,-yearOfBirth} (attribute names, "-" for descending; a path through a reference, {@code spell.name}). The names are checked against a list: an
  * unknown one is a 400, not an error of the query. Plain JPA: setFirstResult/setMaxResults and a count query.
  */
 public final class Paging {
@@ -44,6 +48,11 @@ public final class Paging {
         public static Sort desc(SingularAttribute<?, ?> attribute) {
             return new Sort(attribute.getName(), true);
         }
+
+        /** An attribute of a reference: {@code asc(WizardSpellBase_.spell, SpellBase_.name)} is spell.name. */
+        public static Sort asc(SingularAttribute<?, ?> reference, SingularAttribute<?, ?> attribute) {
+            return new Sort(reference.getName() + "." + attribute.getName(), false);
+        }
     }
 
     public static Request request(Long page, Integer size) {
@@ -69,6 +78,17 @@ public final class Paging {
         sorts.addAll(List.of(defaults));
         sorts.add(Sort.asc(DataObject_.objNr));
         return sorts;
+    }
+
+    /** An order of a criteria query; a path through references ({@code spell.name}) joins them. */
+    public static List<Order> orders(CriteriaBuilder cb, From<?, ?> root, List<Sort> sorts) {
+        List<Order> orders = new ArrayList<>();
+        for (Sort s : sorts) {
+            Path<?> path = root;
+            for (String name : s.attribute().split("\\.")) path = path.get(name);
+            orders.add(s.descending() ? cb.desc(path) : cb.asc(path));
+        }
+        return orders;
     }
 
     /** A page of a query, with the total from its count query: two statements. */

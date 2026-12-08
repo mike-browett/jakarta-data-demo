@@ -8,7 +8,6 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
-import jakarta.persistence.criteria.Order;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.transaction.Transactional;
@@ -65,7 +64,7 @@ public abstract class Dao<T extends DataObject> {
         CriteriaBuilder cb = em.getCriteriaBuilder();
         CriteriaQuery<T> query = cb.createQuery(type);
         Root<T> root = query.from(type);
-        query.select(root).orderBy(orders(cb, root, order));
+        query.select(root).orderBy(Paging.orders(cb, root, order));
         CriteriaQuery<Long> count = cb.createQuery(Long.class);
         count.select(cb.count(count.from(type)));
         return Paging.page(em.createQuery(query), em.createQuery(count), request);
@@ -76,7 +75,7 @@ public abstract class Dao<T extends DataObject> {
         CriteriaBuilder cb = em.getCriteriaBuilder();
         CriteriaQuery<T> query = cb.createQuery(type);
         Root<T> root = query.from(type);
-        query.select(root).orderBy(orders(cb, root, order));
+        query.select(root).orderBy(Paging.orders(cb, root, order));
         if (where != null) query.where(where.apply(cb, root));
         return em.createQuery(query).getResultList();
     }
@@ -143,11 +142,5 @@ public abstract class Dao<T extends DataObject> {
 
     /** Before the delete: the delete rules of the relations (restrict, cascade). */
     protected void beforeDelete(T entity) {
-    }
-
-    private static <T> List<Order> orders(CriteriaBuilder cb, Root<T> root, List<Paging.Sort> sorts) {
-        return sorts.stream()
-                .map(s -> s.descending() ? cb.desc(root.get(s.attribute())) : cb.asc(root.get(s.attribute())))
-                .toList();
     }
 }

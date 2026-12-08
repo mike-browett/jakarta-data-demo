@@ -1,11 +1,15 @@
 package com.aixpertsoft.hogwarts.dao;
 
+import com.aixpertsoft.hogwarts.dao.base.HogwartsRelations;
 import com.aixpertsoft.hogwarts.dao.base.WizardDaoBase;
 import com.aixpertsoft.hogwarts.entity.Wizard;
 import com.aixpertsoft.hogwarts.entity.WizardSpell;
+import com.aixpertsoft.jakartadata.core.RelationDao;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+
+import java.util.List;
 
 /**
  * The wizards' DAO (professors included). Ours (generation gap): the generated part is {@link WizardDaoBase}. The
@@ -16,6 +20,9 @@ public class WizardDao extends WizardDaoBase {
 
     @Inject
     WizardSpellDao wizardSpells;
+
+    @Inject
+    RelationDao relations;
 
     @Override
     protected void beforeInsert(Wizard wizard) {
@@ -33,7 +40,7 @@ public class WizardDao extends WizardDaoBase {
      */
     @Override
     protected void beforeDelete(Wizard wizard) {
-        for (WizardSpell link : wizardSpells.linksOf(wizard.getId())) {
+        for (WizardSpell link : relations.list(HogwartsRelations.WIZARD_SPELLS, wizard.getId(), List.of())) {
             wizardSpells.delete(link);
         }
     }

@@ -1,24 +1,15 @@
 package com.aixpertsoft.jakartadata.core;
 
 import java.util.Arrays;
-import java.util.Collection;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/** The rows of a relation, read for a whole page of parents in one query, grouped by parent. */
+/** The relations of a page asked for: ?include=. */
 public final class Rows {
 
     private Rows() {
     }
 
-    public static <R> Map<UUID, List<R>> byParent(Collection<R> rows, Function<R, UUID> parent) {
-        return rows.stream().collect(Collectors.groupingBy(parent, LinkedHashMap::new, Collectors.toList()));
-    }
 
     /** ?include=spells as a set of names, checked against the relations a resource has. */
     public static Set<String> include(String include, Set<String> allowed) {

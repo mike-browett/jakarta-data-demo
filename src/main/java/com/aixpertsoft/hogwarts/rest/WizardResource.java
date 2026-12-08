@@ -4,16 +4,21 @@ import com.aixpertsoft.hogwarts.entity.House;
 import com.aixpertsoft.hogwarts.entity.Professor;
 import com.aixpertsoft.hogwarts.entity.SchoolStatus;
 import com.aixpertsoft.hogwarts.entity.Wizard;
+import com.aixpertsoft.hogwarts.entity.WizardSpell;
+import com.aixpertsoft.hogwarts.entity.base.SpellBase_;
 import com.aixpertsoft.hogwarts.entity.base.WizardBase_;
+import com.aixpertsoft.hogwarts.entity.base.WizardSpellBase_;
 import com.aixpertsoft.hogwarts.dao.HouseDao;
+import com.aixpertsoft.hogwarts.dao.base.HogwartsRelations;
 import com.aixpertsoft.hogwarts.dao.SpellDao;
 import com.aixpertsoft.hogwarts.dao.WizardDao;
 import com.aixpertsoft.hogwarts.dao.WizardSpellDao;
-import com.aixpertsoft.hogwarts.dao.views.dto.KnownSpellRelationViewRow;
 import com.aixpertsoft.hogwarts.rest.dto.WizardDTO;
 import com.aixpertsoft.hogwarts.rest.dto.WizardRequests;
+import com.aixpertsoft.hogwarts.rest.dto.WizardSpellDTO;
 import com.aixpertsoft.hogwarts.rest.dto.WizardSpellRequests;
 import com.aixpertsoft.jakartadata.core.Paging;
+import com.aixpertsoft.jakartadata.core.RelationDao;
 import com.aixpertsoft.jakartadata.core.Rows;
 import com.aixpertsoft.jakartadata.core.RuleViolation;
 
@@ -41,8 +46,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * /api/wizards: wizards and professors. A page of wizards with their spells costs three queries (count, page,
- * spells), whatever the page size (?include=spells).
+ * /api/wizards: wizards and professors. A page of wizards with their spells costs four queries (count, page,
+ * spells, houses), whatever the page size (?include=spells); /wizards/{id}/spells pages the spells of one wizard. A spell
+ * of a wizard is the link's attributes and the spell itself.
  */
 @Path("wizards")
 @Produces(MediaType.APPLICATION_JSON)
@@ -51,6 +57,8 @@ import java.util.UUID;
 public class WizardResource {
 
     private static final Set<String> SORTABLE = Set.of("name", "yearOfBirth", "enrolledOn", "schoolStatus", "type");
+    private static final Set<String> SPELLS_SORTABLE = Set.of("level", "favourite", "acquiredOn", "spell.name",
+            "spell.category", "spell.difficulty");
 
     @Inject
     WizardDao wizards;
@@ -64,6 +72,9 @@ public class WizardResource {
     @Inject
     WizardSpellDao wizardSpells;
 
+    @Inject
+    RelationDao relations;
+
     @GET
     public Paging.PageDTO<WizardDTO> list(@QueryParam("page") Long page, @QueryParam("size") Integer size,
                                           @QueryParam("sort") String sort, @QueryParam("include") String include) {
@@ -75,7 +86,7 @@ public class WizardResource {
     @GET
     @Path("{id}")
     public WizardDTO get(@PathParam("id") UUID id) {
-        return WizardDTO.of(wizards.find(id), wizardSpells.knownBy(List.of(id)));
+        return WizardDTO.of(wizards.find(id), spellsOf(id));
     }
 
     @POST
@@ -99,12 +110,22 @@ public class WizardResource {
         wizards.delete(id);
     }
 
+    /** The relation Wizard.spells, one page: ?sort=-favourite,spell.name (the link's attributes and the spell's). */
+    @GET
+    @Path("{id}/spells")
+    public Paging.PageDTO<WizardSpellDTO> spells(@PathParam("id") UUID id, @QueryParam("page") Long page,
+                                                @QueryParam("size") Integer size, @QueryParam("sort") String sort) {
+        wizards.find(id);
+        return Paging.dto(relations.page(HogwartsRelations.WIZARD_SPELLS, id, Paging.request(page, size), spellOrder(sort)),
+                WizardSpellDTO::of);
+    }
+
     /** The relation WizardSpell: learn a spell (or change its level), forget it. */
     @POST
     @Path("{id}/spells")
-    public List<KnownSpellRelationViewRow> learn(@PathParam("id") UUID id, @Valid WizardSpellRequests.Learn input) {
+    public List<WizardSpellDTO> learn(@PathParam("id") UUID id, @Valid WizardSpellRequests.Learn input) {
         wizardSpells.learn(wizards.find(id), spells.find(input.spell()), input.level(), input.favourite(), input.acquiredOn());
-        return wizardSpells.knownBy(List.of(id));
+        return spellsOf(id);
     }
 
     @DELETE
@@ -115,11 +136,20 @@ public class WizardResource {
 
     /** Maps a page of wizards, with the relations asked for: one query per relation for the whole page. */
     private java.util.function.Function<Wizard, WizardDTO> withRelations(List<Wizard> page, String include) {
-        Set<String> relations = Rows.include(include, Set.of("spells"));
-        List<UUID> ids = page.stream().map(Wizard::getId).toList();
-        Map<UUID, List<KnownSpellRelationViewRow>> spellsOf = relations.contains("spells") ? Rows.byParent(wizardSpells.knownBy(ids), KnownSpellRelationViewRow::wizardId) : null;
-        return w -> WizardDTO.of(w,
-                spellsOf == null ? null : spellsOf.getOrDefault(w.getId(), List.of()));
+        if (!Rows.include(include, Set.of("spells")).contains("spells")) return w -> WizardDTO.of(w, null);
+        Map<UUID, List<WizardSpell>> spells = relations.of(HogwartsRelations.WIZARD_SPELLS,
+                page.stream().map(Wizard::getId).toList(), spellOrder(null));
+        return w -> WizardDTO.of(w, spells.getOrDefault(w.getId(), List.of()).stream().map(WizardSpellDTO::of).toList());
+    }
+
+    private List<WizardSpellDTO> spellsOf(UUID id) {
+        return relations.list(HogwartsRelations.WIZARD_SPELLS, id, spellOrder(null)).stream().map(WizardSpellDTO::of).toList();
+    }
+
+    /** The order of a wizard's spells: the query string's, then favourites first, the best known, by name. */
+    private static List<Paging.Sort> spellOrder(String sort) {
+        return Paging.order(sort, SPELLS_SORTABLE, Paging.Sort.desc(WizardSpellBase_.favourite),
+                Paging.Sort.desc(WizardSpellBase_.level), Paging.Sort.asc(WizardSpellBase_.spell, SpellBase_.name));
     }
 
     private void apply(WizardRequests.Fields input, Wizard w) {

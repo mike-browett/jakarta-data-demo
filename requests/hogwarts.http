@@ -11,7 +11,8 @@ GET {{api}}
 
 ### ---------- Paging, sorting, relations of a page ----------
 
-### A page of wizards, sorted, with their spells: 3 SQL statements (count, page, spells)
+### A page of wizards, sorted, with their spells (the link's fields and the spell itself): 4 SQL statements (count,
+### page, spells, houses)
 GET {{api}}/wizards?page=1&size=20&sort=-yearOfBirth,name&include=spells
 
 ### Sorting by a field that is not allowed: 400
@@ -22,6 +23,12 @@ GET {{api}}/houses?sort=name&include=members
 
 ### Spells with the wizards who know them
 GET {{api}}/spells?include=casters&sort=-difficulty
+
+### The spells of one wizard, a page, sorted by the link's and the spell's attributes
+GET {{api}}/wizards/{{wizard}}/spells?sort=-favourite,spell.name
+
+### The members of one house, a page
+GET {{api}}/houses/{{house}}/members?size=5&sort=-yearOfBirth
 
 ### ---------- Finders ----------
 

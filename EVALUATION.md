@@ -16,8 +16,15 @@ no SPI. Hibernate stays in the entities' mapping (JSON columns, timestamps) and 
     `@NamedQuery` only there or on an entity); records through `select new`. The views are methods of their first
     entity's DAO.
   * The annotation processor checks them at compile time: a mistake is a warning, and `-Werror` makes it fail the
-    build. Their names are constants written next to them (`WizardQueries.MEMBERS_OF`), so F3 leads to the JPQL.
+    build. Their names are constants written next to them (`WizardQueries.PROFESSORS_BY_SUBJECT`), so F3 leads to
+    the JPQL.
   * Criteria queries for what is given at run time.
+* Relations: described once (`HogwartsRelations`: the link, its owner end, its target end, from the static
+  metamodel; `reverse()` for the other end), read by one generic `RelationDao` in criteria queries, both directions,
+  M:N and 1:N. No named query per relation any more, and no collection on the entities. A relation row is the
+  link's attributes and the target object as its own resource has it, as in `jpa-dao-demo` (`WizardSpellDto`).
+  `?include=` reads the relation of a whole page in one query; `/wizards/{id}/spells` pages one owner's, sorted by
+  the link's and the target's attributes (`?sort=-favourite,spell.name`).
 * The services are gone. "Before" handlers and delete rules are DAO hooks.
 * Business logic in validators and handlers, fired by the DAO (`core.events`):
   * **Validators** run before an insert or an update is written. All of them run, and the violations come back
@@ -31,7 +38,7 @@ no SPI. Hibernate stays in the entities' mapping (JSON columns, timestamps) and 
     `EntityListeners.get().on(Wizard.class)...` from anywhere).
 
 The REST API is the same. The Postman collection is green: the 42 requests of `main`, plus 15 requests for the validators and
-handlers (55 requests, 106 assertions).
+handlers and 3 for the relations (58 requests, 114 assertions).
 
 | | Jakarta Data (`main`) | DAO (`spike-dao`) |
 |---|---|---|
@@ -45,7 +52,7 @@ handlers (55 requests, 106 assertions).
 | Values before an update | kept by hand in the service | a snapshot through the JPA metamodel, taken only if a validator or handler wants it, as `Changes` |
 | After the commit | nothing | handlers of the phase `AFTER_COMMIT(_ASYNC)`, from a JTA synchronization (`TransactionSynchronizationRegistry`), as `jpa-dao-demo` does; the changes of a transaction in one call |
 | Asynchronous | — | `AFTER_COMMIT_ASYNC`: the managed executor (log of a rename, welcome mail, in `EE-ManagedExecutorService-default-Thread-n`) |
-| Lines (without the view records) | repositories + services 501, core 290 | DAOs + rules 570 (with the new rules and the committed log), core 496, events 758 |
+| Lines (without the view records) | repositories + services 501, core 290 | DAOs + rules 564 (with the new rules and the committed log), core 629, events 758 |
 
 What the spike found:
 

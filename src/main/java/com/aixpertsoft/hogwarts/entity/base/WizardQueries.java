@@ -14,12 +14,6 @@ import jakarta.persistence.NamedQuery;
  * at compile time (a mistake fails the build: -Werror).
  */
 @MappedSuperclass
-@NamedQuery(name = WizardQueries.MEMBERS_OF,
-        query = "select new com.aixpertsoft.hogwarts.dao.views.dto.MemberRelationViewRow(w.house.id, w.id,"
-                + " w.type, w.name, w.schoolStatus) from Wizard w where w.house.id in :houseIds order by"
-                + " w.house.id, w.name")
-@NamedQuery(name = WizardQueries.COUNT_MEMBERS,
-        query = "select count(w) from Wizard w where w.house.id = :houseId")
 @NamedQuery(name = WizardQueries.PROFESSORS_BY_SUBJECT,
         query = "select p from Professor p where p.subject = :subject order by p.name")
 @NamedQuery(name = WizardQueries.WIZARD_OVERVIEW,
@@ -30,8 +24,6 @@ import jakarta.persistence.NamedQuery;
         query = "select count(w) from Wizard w where lower(w.name) like lower(:name)")
 public abstract class WizardQueries extends DataObject {
 
-    public static final String MEMBERS_OF = "Wizard.membersOf";
-    public static final String COUNT_MEMBERS = "Wizard.countMembers";
     public static final String PROFESSORS_BY_SUBJECT = "Wizard.professorsBySubject";
     public static final String WIZARD_OVERVIEW = "view.wizardOverview";
     public static final String WIZARD_OVERVIEW_COUNT = "view.wizardOverview.count";
